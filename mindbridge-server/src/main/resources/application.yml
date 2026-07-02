@@ -1,0 +1,62 @@
+﻿server:
+  port: 8081
+
+spring:
+  application:
+    name: mindbridge-server
+
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/psy_guidance?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 15993194998
+
+  # Redis 配置
+  data:
+    redis:
+      host: localhost
+      port: 6379
+#      password: 123456
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+  # 邮件配置（QQ邮箱 SMTP）
+  mail:
+    host: smtp.qq.com
+    port: 465
+    username: 1219825857@qq.com
+    password: ldzzwgiyketngdef
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: 465
+
+# JWT 配置
+jwt:
+  secret: MindBridge2024SecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLong
+  expiration: 86400000  # 24小时（毫秒）
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath:mapper/*.xml
