@@ -1,11 +1,13 @@
 package com.mindbridge.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mindbridge.config.DeepSeekProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
@@ -39,10 +41,14 @@ public class DeepSeekService {
         requestBody.put("temperature", 0.7);
         requestBody.put("max_tokens", 2000);
 
-        // 设置请求头
+        // 设置请求头：DeepSeek 要求 Authorization: Bearer <api-key>
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(deepSeekProperties.getApiKey());
+        String apiKey = deepSeekProperties.getApiKey();
+        if (!org.springframework.util.StringUtils.hasText(apiKey)) {
+            throw new IllegalStateException("DeepSeek API Key 未配置，请在 application.yml 中设置 deepseek.api-key");
+        }
+        headers.set("Authorization", "Bearer " + apiKey);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
@@ -50,16 +56,33 @@ public class DeepSeekService {
             ResponseEntity<String> response = restTemplate.exchange(
                     url, HttpMethod.POST, entity, String.class);
 
-            JsonNode root = objectMapper.readTree(response.getBody());
-            String content = root.path("choices")
-                    .get(0)
-                    .path("message")
-                    .path("content")
-                    .asText();
+            if (response.getStatusCode().is2xxSuccessful() && response.hasBody()) {
+                // 解析 JSON 响应，捕获可能的解析异常
+                try {
+                    JsonNode root = objectMapper.readTree(response.getBody());
+                    String content = root.path("choices")
+                            .get(0)
+                            .path("message")
+                            .path("content")
+                            .asText();
+                    return content;
+                } catch (JsonProcessingException e) {
+                    throw new RuntimeException("解析 DeepSeek API 响应 JSON 失败：" + e.getMessage(), e);
+                }
+            }
 
-            return content;
-        } catch (Exception e) {
-            throw new RuntimeException("调用 DeepSeek API 失败: " + e.getMessage(), e);
+            // 非 2xx：分级提示
+            HttpStatusCode status = response.getStatusCode();
+            String body = response.hasBody() ? response.getBody() : "";
+            if (status == HttpStatusCode.valueOf(401) || status == HttpStatusCode.valueOf(403)) {
+                throw new RuntimeException(
+                        "调用 DeepSeek API 认证失败(" + status + ")：请检查 deepseek.api-key 是否配置正确、是否已过期/被撤销。响应体：" + body);
+            }
+            throw new RuntimeException("调用 DeepSeek API 失败(" + status + ")：" + body);
+
+        } catch (RestClientException e) {
+            // 网络错误 / 超时等
+            throw new RuntimeException("调用 DeepSeek API 网络异常：" + e.getMessage(), e);
         }
     }
 }

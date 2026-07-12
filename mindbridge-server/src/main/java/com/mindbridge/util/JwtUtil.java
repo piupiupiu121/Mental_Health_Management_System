@@ -9,11 +9,12 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * JWT 工具类 —— 生成和解析 JWT Token
+ * JWT 工具类——生成和解析 JWT Token
  */
 @Component
 public class JwtUtil {
@@ -28,7 +29,13 @@ public class JwtUtil {
      * 获取签名密钥
      */
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] keyBytes = digest.digest(secret.getBytes(StandardCharsets.UTF_8));
+            return Keys.hmacShaKeyFor(keyBytes);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm not available", e);
+        }
     }
 
     /**

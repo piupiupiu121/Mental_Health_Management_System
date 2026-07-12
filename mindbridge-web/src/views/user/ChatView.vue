@@ -52,7 +52,7 @@ const currentSession = computed(() =>
 
 /** 用户头像首字母 */
 const userInitial = computed(() => {
-  const name = userStore.username || "\u6211";
+  const name = userStore.username || "我";
   return name.charAt(0).toUpperCase();
 });
 
@@ -74,13 +74,13 @@ function formatRelativeTime(timestamp: string): string {
   const t = new Date(timestamp).getTime();
   const diff = now - t;
   const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return "\u521A\u521A";
+  if (seconds < 60) return "刚刚";
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}\u5206\u949F\u524D`;
+  if (minutes < 60) return `${minutes}分钟前`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}\u5C0F\u65F6\u524D`;
+  if (hours < 24) return `${hours}小时前`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}\u5929\u524D`;
+  if (days < 7) return `${days}天前`;
   return new Date(timestamp).toLocaleDateString("zh-CN", {
     month: "short",
     day: "numeric",
@@ -139,7 +139,7 @@ async function createNewSession() {
       if (isMobile.value) mobileSidebarOpen.value = false;
     }
   } catch {
-    ElMessage.error("\u521B\u5EFA\u4F1A\u8BDD\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC");
+    ElMessage.error("创建会话失败，请检查网络");
   }
 }
 
@@ -166,7 +166,7 @@ async function handleSend() {
   const session = sessions.value.find((s) => s.id === currentSessionId.value);
   if (session) {
     session.lastMessage = content;
-    if (session.title === "\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD" || !session.title) {
+    if (session.title === "新的疏导对话" || !session.title) {
       session.title = content.length > 20 ? content.slice(0, 20) + "..." : content;
     }
   }
@@ -182,7 +182,7 @@ async function handleSend() {
     await scrollToBottom(true);
   } catch {
     isLoading.value = false;
-    ElMessage.error("\u8BF7\u6C42\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
+    ElMessage.error("请求失败，请稍后重试");
   }
 }
 
@@ -210,9 +210,9 @@ async function handleSatisfaction(rating: "helpful" | "neutral" | "unhelpful") {
       sessionId: currentSessionId.value!,
       rating,
     });
-    ElMessage.success("\u611F\u8C22\u60A8\u7684\u53CD\u9988\uFF01");
+    ElMessage.success("感谢您的反馈！");
   } catch {
-    ElMessage.success("\u611F\u8C22\u60A8\u7684\u53CD\u9988\uFF01");
+    ElMessage.success("感谢您的反馈！");
   }
 }
 
@@ -288,7 +288,7 @@ watch(
       <button class="mobile-menu-btn" @click="toggleMobileSidebar">
         <el-icon :size="22"><Fold v-if="mobileSidebarOpen" /><Expand v-else /></el-icon>
       </button>
-      <span class="mobile-title">{{ currentSession?.title || "\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD" }}</span>
+      <span class="mobile-title">{{ currentSession?.title || "新的疏导对话" }}</span>
     </div>
 
     <!-- 移动端遮罩 -->
@@ -309,7 +309,7 @@ watch(
       <div class="sidebar-header">
         <button class="new-chat-btn" @click="createNewSession">
           <el-icon :size="18"><EditPen /></el-icon>
-          <span>\u65B0\u5EFA\u5BF9\u8BDD</span>
+          <span>新建对话</span>
         </button>
       </div>
 
@@ -318,7 +318,7 @@ watch(
         <!-- 空状态 -->
         <div v-if="sessions.length === 0" class="empty-state">
           <el-icon :size="40" color="#c8d0dc"><ChatDotRound /></el-icon>
-          <p>\u6682\u65E0\u5BF9\u8BDD\u8BB0\u5F55</p>
+          <p>暂无对话记录</p>
         </div>
 
         <!-- 列表项 -->
@@ -330,8 +330,8 @@ watch(
           @click="switchSession(session.id)"
         >
           <div class="session-info">
-            <div class="session-title">{{ session.title || "\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD" }}</div>
-            <div class="session-preview">{{ session.lastMessage || "\u6682\u65E0\u6D88\u606F" }}</div>
+            <div class="session-title">{{ session.title || "新的疏导对话" }}</div>
+            <div class="session-preview">{{ session.lastMessage || "暂无消息" }}</div>
           </div>
         </div>
       </div>
@@ -342,7 +342,7 @@ watch(
       <!-- 加载中 -->
       <div v-if="pageLoading" class="loading-overlay">
         <div class="loading-spinner" />
-        <span>\u6B63\u5728\u52A0\u8F7D...</span>
+        <span>正在加载...</span>
       </div>
 
       <template v-else>
@@ -351,7 +351,7 @@ watch(
           <div class="header-left">
             <el-icon :size="20" color="#6C9BCF"><ChatDotRound /></el-icon>
             <span class="header-title">
-              {{ currentSession?.title || "\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD" }}
+              {{ currentSession?.title || "新的疏导对话" }}
             </span>
           </div>
           <button
@@ -360,7 +360,7 @@ watch(
             @click="endCurrentSession"
           >
             <el-icon :size="16"><Close /></el-icon>
-            \u7ED3\u675F\u4F1A\u8BDD
+            结束会话
           </button>
         </div>
 
@@ -380,9 +380,9 @@ watch(
                 <circle cx="28" cy="28" r="5" fill="#6C9BCF" opacity="0.6" />
               </svg>
             </div>
-            <h3>\u5F00\u59CB\u4F60\u7684\u758F\u5BFC\u5BF9\u8BDD</h3>
-            <p>\u65E0\u8BBA\u4F60\u6B63\u5728\u7ECF\u5386\u4EC0\u4E48\uFF0C\u6211\u90FD\u5728\u8FD9\u91CC\u503E\u542C\u3002</p>
-            <p class="greeting-hint">\u5728\u4E0B\u65B9\u8F93\u5165\u4F60\u60F3\u8BF4\u7684\u8BDD\uFF0C\u5F00\u59CB\u5BF9\u8BDD\u5427</p>
+            <h3>开始你的疏导对话</h3>
+            <p>无论你正在经历什么，我都在这里倾听。</p>
+            <p class="greeting-hint">在下方输入你想说的话，开始对话吧</p>
           </div>
 
           <!-- 消息列表 -->
@@ -443,7 +443,7 @@ watch(
 
         <!-- 满意度反馈 -->
         <div v-if="showSatisfaction" class="satisfaction-bar">
-          <span class="satisfaction-label">\u672C\u6B21\u5BF9\u8BDD\u662F\u5426\u5BF9\u60A8\u6709\u5E2E\u52A9\uFF1F</span>
+          <span class="satisfaction-label">本次对话是否对您有帮助？</span>
           <div class="satisfaction-buttons">
             <button
               class="sat-btn"
@@ -451,7 +451,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('helpful')"
             >
-              \u6709\u5E2E\u52A9 &#x1F60A;
+              有帮助 &#x1F60A;
             </button>
             <button
               class="sat-btn"
@@ -459,7 +459,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('neutral')"
             >
-              \u4E00\u822C &#x1F610;
+              一般 &#x1F610;
             </button>
             <button
               class="sat-btn"
@@ -467,7 +467,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('unhelpful')"
             >
-              \u65E0\u5E2E\u52A9 &#x1F61E;
+              无帮助 &#x1F61E;
             </button>
           </div>
         </div>
@@ -479,7 +479,7 @@ watch(
               v-model="inputText"
               class="chat-input"
               :rows="3"
-              placeholder="\u5728\u8FD9\u91CC\u503E\u8BC9\u4F60\u7684\u5FC3\u4E8B...\uFF08AI \u4F1A\u4E3A\u4F60\u4FDD\u5BC6\uFF09"
+              placeholder="请输入您的问题"
               :disabled="showSatisfaction || isSessionEnded || isLoading"
               @keydown="handleKeydown"
             />
