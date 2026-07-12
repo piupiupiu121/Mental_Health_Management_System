@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { ElMessage } from "element-plus";
 import {
@@ -8,6 +8,8 @@ import {
   Expand,
   Fold,
   Close,
+  ArrowDown,
+  Check,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import * as chatApi from "@/api/chat";
@@ -27,12 +29,58 @@ const messages = ref<ChatMessage[]>([]);
 const inputText = ref("");
 /** 是否正在加载（发送后等待 AI 回复） */
 const isLoading = ref(false);
+/** AI 当前打字机动画文字 */
+const typingText = ref("");
+/** 打字机动画定时器句柄 */
+let typingTimer: number | null = null;
+/** 倾听阶段是否已结束 */
+let listeningDone = false;
 /** 是否显示满意度反馈 */
 const showSatisfaction = ref(false);
 /** 是否已提交满意度 */
 const submittedSatisfaction = ref(false);
 /** 会话是否已结束 */
 const isSessionEnded = ref(false);
+
+/** 当前选中的 AI 风格名称 */
+const selectedStyle = ref(localStorage.getItem("mindbridge_ai_style") || "引导型倾听者");
+/** AI 风格映射：中文名 -> 后端 styleKey */
+const styleMap: Record<string, string> = {
+  "引导型倾听者": "guided_listening",
+  "认知行为疗法引导": "cbt_guide",
+  "正念与放松引导": "mindfulness_guide",
+  "解决方案聚焦": "solution_focused",
+  "日常陪伴与共情": "daily_companion",
+};
+
+/** 风格说明映射 */
+const styleDescMap: Record<string, string> = {
+  "引导型倾听者": "共情+开放式提问，帮你梳理情绪",
+  "认知行为疗法引导": "识别自动化思维与认知扭曲",
+  "正念与放松引导": "关注呼吸与身体，缓解焦虑",
+  "解决方案聚焦": "发掘资源，建立可行动的小目标",
+  "日常陪伴与共情": "像朋友一样轻松温暖地聊天",
+};
+
+/** 风格切换动画触发 */
+const styleSwitched = ref(false);
+
+/** 切换 AI 风格 */
+function switchStyle(styleName: string) {
+  if (styleName === selectedStyle.value) return;
+  selectedStyle.value = styleName;
+  localStorage.setItem("mindbridge_ai_style", styleName);
+  // 触发脉冲动画
+  styleSwitched.value = true;
+  setTimeout(() => { styleSwitched.value = false; }, 800);
+}
+
+/** 下拉菜单命令处理 */
+function handleStyleCommand(styleName: string) {
+  switchStyle(styleName);
+  ElMessage.success(`已切换为「${styleName}」模式`);
+}
+
 /** 页面初始化加载中 */
 const pageLoading = ref(true);
 
@@ -172,15 +220,62 @@ async function handleSend() {
   }
 
   // 调用后端 API 获取 AI 回复
+  // 倾听阶段：1.5s 内显示"小桥正在倾听..."
   isLoading.value = true;
+  typingText.value = "";
+  listeningDone = false;
+
+  // 第一步：倾听动画（与后端延迟对应，前端保证最小显示时间）
+  await new Promise<void>((resolve) => {
+    const delayMs = 1500;
+    typingTimer = window.setTimeout(() => {
+      listeningDone = true;
+      typingTimer = null;
+      resolve();
+    }, delayMs);
+  });
+
+  // 第二步：调用后端接口
   try {
-    const res = await chatApi.sendMessage(currentSessionId.value!, content);
+    const res = await chatApi.sendMessage(
+      currentSessionId.value!,
+      content,
+      styleMap[selectedStyle.value]
+    );
     if (res.code === 200 && res.data) {
-      messages.value.push(res.data);
+      // 清理等待定时器
+      if (typingTimer !== null) {
+        clearTimeout(typingTimer);
+        typingTimer = null;
+      }
+      // 打字机效果逐字显示 AI 回复
+      const fullText = res.data.content;
+      typingText.value = "";
+      let idx = 0;
+      const intervalMs = 30; // 每 30ms 一个字
+      typingTimer = window.setInterval(() => {
+        if (idx < fullText.length) {
+          typingText.value += fullText.charAt(idx);
+          idx++;
+          scrollToBottom(false);
+        } else {
+          // 打字机完成：写入真实消息，结束加载
+          if (typingTimer !== null) {
+            clearInterval(typingTimer);
+            typingTimer = null;
+          }
+          messages.value.push({ ...res.data!, content: fullText });
+          typingText.value = "";
+          isLoading.value = false;
+          nextTick(() => scrollToBottom(true));
+        }
+      }, intervalMs);
+    } else {
+      typingText.value = "";
+      isLoading.value = false;
     }
-    isLoading.value = false;
-    await scrollToBottom(true);
   } catch {
+    typingText.value = "";
     isLoading.value = false;
     ElMessage.error("请求失败，请稍后重试");
   }
@@ -270,6 +365,11 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
+  if (typingTimer !== null) {
+    clearTimeout(typingTimer);
+    clearInterval(typingTimer);
+    typingTimer = null;
+  }
 });
 
 /* 监听消息变化自动滚动 */
@@ -354,14 +454,47 @@ watch(
               {{ currentSession?.title || "新的疏导对话" }}
             </span>
           </div>
-          <button
-            v-if="currentSessionId && !showSatisfaction && !isSessionEnded"
-            class="end-session-btn"
-            @click="endCurrentSession"
-          >
-            <el-icon :size="16"><Close /></el-icon>
-            结束会话
-          </button>
+
+          <div class="header-right">
+            <!-- AI 风格选择器 -->
+            <el-dropdown trigger="click" @command="handleStyleCommand" class="style-dropdown">
+              <button class="style-select-btn" :class="{ 'style-switched': styleSwitched }">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="margin-right:6px;flex-shrink:0">
+                  <circle cx="8" cy="5" r="3" fill="#6C9BCF" opacity="0.3"/>
+                  <circle cx="5" cy="11" r="2" fill="#7DCEA0" opacity="0.3"/>
+                  <circle cx="11" cy="11" r="2" fill="#6C9BCF" opacity="0.3"/>
+                </svg>
+                <span class="style-select-text">{{ selectedStyle }}</span>
+                <el-icon :size="14" style="margin-left:4px;color:#b0b8c4"><ArrowDown /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu class="style-menu">
+                  <el-dropdown-item
+                    v-for="(styleKey, styleName) in styleMap"
+                    :key="styleName"
+                    :command="styleName"
+                    :class="{ 'style-item-active': selectedStyle === styleName }"
+                  >
+                    <div class="style-item-inner">
+                      <div class="style-item-title">{{ styleName }}</div>
+                      <div class="style-item-desc">{{ styleDescMap[styleName] }}</div>
+                    </div>
+                    <el-icon v-if="selectedStyle === styleName" :size="16" color="#6C9BCF"><Check /></el-icon>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+
+            <!-- 结束会话按钮 -->
+            <button
+              v-if="currentSessionId && !showSatisfaction && !isSessionEnded"
+              class="end-session-btn"
+              @click="endCurrentSession"
+            >
+              <el-icon :size="16"><Close /></el-icon>
+              结束会话
+            </button>
+          </div>
         </div>
 
         <!-- 对话消息区 -->
@@ -424,17 +557,19 @@ watch(
             </div>
           </div>
 
-          <!-- 加载指示器（AI 正在回复） -->
+          <!-- 倾听 / 打字机状态 -->
           <div v-if="isLoading" class="message-wrapper ai">
             <div class="message-bubble">
               <div class="msg-avatar ai">
                 <el-icon :size="20" color="#6C9BCF"><ChatDotRound /></el-icon>
               </div>
               <div class="msg-content">
-                <div class="typing-indicator">
-                  <span></span>
-                  <span></span>
-                  <span></span>
+                <div v-if="!listeningDone" class="listening-hint">
+                  小桥正在倾听...
+                </div>
+                <div v-else class="typing-text">
+                  {{ typingText }}
+                  <span class="typing-cursor"></span>
                 </div>
               </div>
             </div>
@@ -451,7 +586,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('helpful')"
             >
-              有帮助 &#x1F60A;
+              有帮助 😊
             </button>
             <button
               class="sat-btn"
@@ -459,7 +594,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('neutral')"
             >
-              一般 &#x1F610;
+              一般 😐
             </button>
             <button
               class="sat-btn"
@@ -467,7 +602,7 @@ watch(
               :disabled="submittedSatisfaction"
               @click="handleSatisfaction('unhelpful')"
             >
-              无帮助 &#x1F61E;
+              无帮助 😞
             </button>
           </div>
         </div>
@@ -753,6 +888,88 @@ watch(
   white-space: nowrap;
 }
 
+/* ===== 风格选择器 ===== */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.style-select-btn {
+  display: flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid #d0d8e0;
+  border-radius: 20px;
+  background: #fff;
+  color: #606266;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.style-select-btn:hover {
+  border-color: #6C9BCF;
+  color: #6C9BCF;
+  background: #f8faff;
+}
+
+.style-select-btn.style-switched {
+  animation: stylePulse 0.8s ease;
+}
+
+@keyframes stylePulse {
+  0% { border-color: #d0d8e0; transform: scale(1); }
+  30% { border-color: #6C9BCF; transform: scale(1.04); box-shadow: 0 0 8px rgba(108,155,207,0.25); }
+  100% { border-color: #d0d8e0; transform: scale(1); }
+}
+
+.style-select-text {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.style-menu {
+  border-radius: 12px;
+  padding: 6px;
+}
+
+.style-menu :deep(.el-dropdown-menu__item) {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 2px 0;
+  white-space: normal;
+  height: auto;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.style-item-active {
+  background: rgba(108, 155, 207, 0.08);
+}
+
+.style-item-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.style-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.style-item-desc {
+  font-size: 12px;
+  color: #b0b8c4;
+  margin-top: 2px;
+}
+
 .end-session-btn {
   display: flex;
   align-items: center;
@@ -943,34 +1160,42 @@ watch(
   text-align: left;
 }
 
-/* ===== 打字机指示器 ===== */
-.typing-indicator {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 20px;
+/* ===== 倾听 / 打字机状态 ===== */
+.listening-hint {
+  font-size: 14px;
+  color: #6C9BCF;
+  padding: 10px 16px;
+  animation: listeningPulse 1.5s ease-in-out infinite;
 }
 
-.typing-indicator span {
+@keyframes listeningPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.typing-text {
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #303133;
+  word-break: break-word;
+  white-space: pre-wrap;
+  background: #f5f5f5;
+  border-radius: 16px 16px 16px 4px;
+}
+
+.typing-cursor {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #b0c4d8;
-  animation: typingDot 1.4s ease-in-out infinite;
+  width: 2px;
+  height: 1em;
+  background: #6C9BCF;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: cursorBlink 0.8s step-end infinite;
 }
 
-.typing-indicator span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing-indicator span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes typingDot {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30% { transform: translateY(-6px); opacity: 1; }
+@keyframes cursorBlink {
+  50% { opacity: 0; }
 }
 
 /* ===== 满意度反馈 ===== */

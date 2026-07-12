@@ -20,4 +20,10 @@ public class DeepSeekProperties {
 
     /** 模型名称 */
     private String model = "deepseek-chat";
+
+    /**
+     * 响应延迟（毫秒），用于前端模拟倾听状态
+     * 配置路径：chat.response-delay-ms
+     */
+    private Integer responseDelayMs = 1500;
 }

@@ -1,23 +1,27 @@
 package com.mindbridge.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.mindbridge.entity.ConversationMessage;
+import com.mindbridge.entity.ConversationSession;
+import com.mindbridge.mapper.ConversationMessageMapper;
+import com.mindbridge.mapper.ConversationSessionMapper;
+import com.mindbridge.service.DeepSeekService;
+import com.mindbridge.util.AESUtil;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.Result;
-import com.mindbridge.service.DeepSeekService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
- * AI \u5BF9\u8BDD\u758F\u5BFC\u63A7\u5236\u5668
- * \u63D0\u4F9B\u4F1A\u8BDD\u7BA1\u7406\u3001\u6D88\u606F\u53D1\u9001\u3001\u6EE1\u610F\u5EA6\u8BC4\u4EF7\u7B49\u63A5\u53E3
+ * AI 对话疏导控制器
+ * 使用 MyBatis-Plus 操作 MySQL 持久化存储
  */
 @RestController
 @RequestMapping("/api/chat")
@@ -29,194 +33,298 @@ public class ChatController {
     @Autowired
     private DeepSeekService deepSeekService;
 
-    // ========== \u5185\u5B58\u5B58\u50A8 ==========
-    private final ConcurrentHashMap<Long, ChatSession> sessions = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Long, List<ChatMessage>> messagesMap = new ConcurrentHashMap<>();
-    private final AtomicLong sessionIdSeq = new AtomicLong(100);
-    private final AtomicLong msgIdSeq = new AtomicLong(1000);
+    @Autowired
+    private ConversationSessionMapper sessionMapper;
 
-    // ========== \u5185\u90E8\u7C7B ==========
-    static class ChatSession {
-        public long id;
-        public String title;
-        public String lastMessage;
-        public String updatedAt;
-        public boolean ended;
-        public ChatSession() {}
-        public ChatSession(long id, String title) {
-            this.id = id;
-            this.title = title;
-            this.lastMessage = "";
-            this.updatedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            this.ended = false;
-        }
-    }
+    @Autowired
+    private ConversationMessageMapper messageMapper;
 
-    static class ChatMessage {
-        public long id;
-        public long sessionId;
-        public String role; // "user" | "ai"
-        public String content;
-        public String timestamp;
-        public List<String> emotionTags;
-        public ChatMessage() {}
-        public ChatMessage(long id, long sessionId, String role, String content) {
-            this.id = id;
-            this.sessionId = sessionId;
-            this.role = role;
-            this.content = content;
-            this.timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            this.emotionTags = null;
-        }
-    }
+    // ========== 公共方法 ==========
 
-    // ========== \u516C\u5171\u65B9\u6CD5 ==========
+    /**
+     * 从 JWT 中获取当前用户 ID
+     */
     private Long getCurrentUserId(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
             return jwtUtil.getUserIdFromToken(bearerToken.substring(7));
         }
-        return 1L; // \u6D4B\u8BD5\u73AF\u5883\u9ED8\u8BA4\u7528\u6237
+        // 不允许使用测试默认值，JWT 失效时直接返回 null 由调用方处理
+        return null;
     }
 
-    // ========== API \u63A5\u53E3 ==========
+    /**
+     * 校验当前用户并返回，如果未登录则返回错误
+     */
+    private Long requireUserId(HttpServletRequest request) {
+        Long userId = getCurrentUserId(request);
+        if (userId == null) {
+            throw new RuntimeException("用户未登录或 Token 已过期");
+        }
+        return userId;
+    }
+
+    // ========== API 接口 ==========
 
     /**
      * GET /api/chat/sessions
-     * \u83B7\u53D6\u5F53\u524D\u7528\u6237\u7684\u4F1A\u8BDD\u5217\u8868
+     * 获取当前用户的活跃会话列表
      */
     @GetMapping("/sessions")
     public Result<List<Map<String, Object>>> getSessions(HttpServletRequest request) {
-        Long userId = getCurrentUserId(request);
-        List<Map<String, Object>> list = sessions.values().stream()
-            .map(s -> {
+        try {
+            Long userId = requireUserId(request);
+
+            LambdaQueryWrapper<ConversationSession> wrapper = new LambdaQueryWrapper<ConversationSession>()
+                    .eq(ConversationSession::getUserId, userId)
+                    .eq(ConversationSession::getStatus, "active")
+                    .orderByDesc(ConversationSession::getStartTime);
+
+            List<ConversationSession> sessions = sessionMapper.selectList(wrapper);
+
+            List<Map<String, Object>> list = sessions.stream().map(s -> {
                 Map<String, Object> m = new HashMap<>();
-                m.put("id", s.id);
-                m.put("title", s.title);
-                m.put("lastMessage", s.lastMessage);
-                m.put("updatedAt", s.updatedAt);
+                m.put("id", s.getId());
+                m.put("title", s.getSessionTitle() != null ? s.getSessionTitle() : "新的疏导对话");
+                m.put("lastMessage", ""); // 前端展示用，暂不查询
+                m.put("updatedAt", s.getStartTime() != null ? s.getStartTime().toString() : "");
                 return m;
-            })
-            .collect(Collectors.toList());
-        // \u6309\u66F4\u65B0\u65F6\u95F4\u5012\u5E8F
-        list.sort((a, b) -> ((String)b.get("updatedAt")).compareTo((String)a.get("updatedAt")));
-        return Result.success(list);
+            }).collect(Collectors.toList());
+
+            return Result.success(list);
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
+        }
     }
 
     /**
      * POST /api/chat/new-session
-     * \u65B0\u5EFA\u4E00\u4E2A\u758F\u5BFC\u4F1A\u8BDD
+     * 新建一个疏导会话
      */
     @PostMapping("/new-session")
     public Result<Map<String, Object>> newSession(HttpServletRequest request) {
-        Long userId = getCurrentUserId(request);
-        long id = sessionIdSeq.incrementAndGet();
-        ChatSession session = new ChatSession(id, "\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD");
-        sessions.put(id, session);
-        messagesMap.put(id, new ArrayList<>());
+        try {
+            Long userId = requireUserId(request);
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", id);
-        result.put("title", session.title);
-        result.put("lastMessage", "");
-        result.put("updatedAt", session.updatedAt);
-        return Result.success(result);
+            ConversationSession session = new ConversationSession();
+            session.setUserId(userId);
+            session.setSessionTitle("新的疏导对话");
+            session.setStatus("active");
+            session.setMessageCount(0);
+            session.setStartTime(LocalDateTime.now());
+
+            sessionMapper.insert(session);
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("id", session.getId());
+            result.put("title", session.getSessionTitle());
+            result.put("lastMessage", "");
+            result.put("updatedAt", session.getStartTime() != null ? session.getStartTime().toString() : "");
+            return Result.success(result);
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
+        }
     }
 
     /**
      * GET /api/chat/messages/{sessionId}
-     * \u83B7\u53D6\u6307\u5B9A\u4F1A\u8BDD\u7684\u6D88\u606F\u5217\u8868
+     * 获取指定会话的消息列表（解密后返回）
      */
     @GetMapping("/messages/{sessionId}")
-    public Result<List<Map<String, Object>>> getMessages(@PathVariable Long sessionId) {
-        List<ChatMessage> msgs = messagesMap.getOrDefault(sessionId, new ArrayList<>());
-        List<Map<String, Object>> list = msgs.stream().map(msg -> {
-            Map<String, Object> m = new HashMap<>();
-            m.put("id", msg.id);
-            m.put("sessionId", msg.sessionId);
-            m.put("role", msg.role);
-            m.put("content", msg.content);
-            m.put("timestamp", msg.timestamp);
-            m.put("emotionTags", msg.emotionTags);
-            return m;
-        }).collect(Collectors.toList());
-        return Result.success(list);
+    public Result<List<Map<String, Object>>> getMessages(@PathVariable Long sessionId, HttpServletRequest request) {
+        try {
+            Long userId = requireUserId(request);
+
+            // 校验会话归属
+            ConversationSession session = sessionMapper.selectById(sessionId);
+            if (session == null || !session.getUserId().equals(userId)) {
+                return Result.error(403, "无权访问该会话");
+            }
+
+            LambdaQueryWrapper<ConversationMessage> wrapper = new LambdaQueryWrapper<ConversationMessage>()
+                    .eq(ConversationMessage::getSessionId, sessionId)
+                    .orderByAsc(ConversationMessage::getCreateTime);
+
+            List<ConversationMessage> msgs = messageMapper.selectList(wrapper);
+
+            List<Map<String, Object>> list = msgs.stream().map(msg -> {
+                Map<String, Object> m = new HashMap<>();
+                m.put("id", msg.getId());
+                m.put("sessionId", msg.getSessionId());
+                m.put("role", msg.getRole());
+                // AES 解密后返回前端
+                String plainContent = AESUtil.decrypt(msg.getContent());
+                m.put("content", plainContent != null ? plainContent : msg.getContent());
+                m.put("timestamp", msg.getCreateTime() != null ? msg.getCreateTime().toString() : "");
+                m.put("emotionTags", msg.getEmotionLabel() != null
+                        ? Collections.singletonList(msg.getEmotionLabel()) : null);
+                return m;
+            }).collect(Collectors.toList());
+
+            return Result.success(list);
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
+        }
     }
 
     /**
      * POST /api/chat/send
-     * \u53D1\u9001\u6D88\u606F\u5E76\u83B7\u53D6AI\u56DE\u590D
+     * 发送消息并获取 AI 回复
      */
     @PostMapping("/send")
-    public Result<Map<String, Object>> sendMessage(@RequestBody Map<String, Object> body) {
-        Long sessionId = Long.valueOf(body.get("sessionId").toString());
-        String content = (String) body.get("content");
-
-        // \u4FDD\u5B58\u7528\u6237\u6D88\u606F
-        ChatMessage userMsg = new ChatMessage(msgIdSeq.incrementAndGet(), sessionId, "user", content);
-        messagesMap.computeIfAbsent(sessionId, k -> new ArrayList<>()).add(userMsg);
-
-        // \u66F4\u65B0\u4F1A\u8BDD\u4FE1\u606F
-        ChatSession session = sessions.get(sessionId);
-        if (session != null) {
-            session.lastMessage = content;
-            if (session.title.equals("\u65B0\u7684\u758F\u5BFC\u5BF9\u8BDD")) {
-                session.title = content.length() > 20 ? content.substring(0, 20) + "..." : content;
+    public Result<Map<String, Object>> sendMessage(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        try {
+            Long userId = requireUserId(request);
+            Long sessionId = Long.valueOf(body.get("sessionId").toString());
+            String content = (String) body.get("content");
+            String styleKey = (String) body.get("styleKey");
+            if (content == null || content.trim().isEmpty()) {
+                return Result.error(400, "消息内容不能为空");
             }
-            session.updatedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+
+            // 校验会话存在且归属于当前用户
+            ConversationSession session = sessionMapper.selectById(sessionId);
+            if (session == null || !session.getUserId().equals(userId)) {
+                return Result.error(403, "无效的会话");
+            }
+
+            // 1. 保存用户消息（AES 加密）
+            ConversationMessage userMsg = new ConversationMessage();
+            userMsg.setSessionId(sessionId);
+            userMsg.setUserId(userId);
+            userMsg.setRole("user");
+            userMsg.setContent(AESUtil.encrypt(content));
+            userMsg.setCreateTime(LocalDateTime.now());
+            messageMapper.insert(userMsg);
+
+            // 2. 构建对话历史并调用 DeepSeek API
+            List<Map<String, String>> history = new ArrayList<>();
+            history.add(Map.of("role", "system", "content",
+                    deepSeekService.getSystemPromptByStyle(styleKey)));
+
+            // 查询该会话所有消息（解密后放入历史）
+            LambdaQueryWrapper<ConversationMessage> msgWrapper = new LambdaQueryWrapper<ConversationMessage>()
+                    .eq(ConversationMessage::getSessionId, sessionId)
+                    .orderByAsc(ConversationMessage::getCreateTime);
+            List<ConversationMessage> msgList = messageMapper.selectList(msgWrapper);
+            for (ConversationMessage msg : msgList) {
+                String msgContent = AESUtil.decrypt(msg.getContent());
+                history.add(Map.of(
+                        "role", msg.getRole().equals("user") ? "user" : "assistant",
+                        "content", msgContent != null ? msgContent : msg.getContent()
+                ));
+            }
+
+            // 3. 获取 AI 回复
+            String aiContent = deepSeekService.chat(history);
+
+            // 4. 保存 AI 回复（AES 加密）
+            ConversationMessage aiMsg = new ConversationMessage();
+            aiMsg.setSessionId(sessionId);
+            aiMsg.setUserId(userId);
+            aiMsg.setRole("assistant");
+            aiMsg.setContent(AESUtil.encrypt(aiContent));
+            aiMsg.setCreateTime(LocalDateTime.now());
+            messageMapper.insert(aiMsg);
+
+            // 5. 更新会话的 messageCount 和 sessionTitle
+            session.setMessageCount(session.getMessageCount() != null ? session.getMessageCount() + 2 : 2);
+            if (session.getSessionTitle() == null || session.getSessionTitle().equals("新的疏导对话")) {
+                String title = content.length() > 20 ? content.substring(0, 20) + "..." : content;
+                session.setSessionTitle(title);
+            }
+            sessionMapper.updateById(session);
+
+            // 6. 返回 AI 回复（明文）
+            Map<String, Object> result = new HashMap<>();
+            result.put("id", aiMsg.getId());
+            result.put("sessionId", aiMsg.getSessionId());
+            result.put("role", aiMsg.getRole());
+            result.put("content", aiContent);
+            result.put("timestamp", aiMsg.getCreateTime() != null ? aiMsg.getCreateTime().toString() : "");
+            result.put("emotionTags", null);
+            return Result.success(result);
+
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
         }
-
-        // \u751F\u6210AI\u56DE\u590D
-        // Build conversation history and call DeepSeek API
-        List<Map<String, String>> history = new ArrayList<>();
-        history.add(Map.of("role", "system", "content",
-            "You are MindBridge, a professional psychological counseling AI assistant. You are good at listening, empathizing, and giving warm, constructive advice. Please keep a patient, gentle, and professional tone."));
-
-        List<ChatMessage> msgList = messagesMap.getOrDefault(sessionId, new ArrayList<>());
-        for (ChatMessage msg : msgList) {
-            history.add(Map.of(
-                "role", msg.role.equals("user") ? "user" : "assistant",
-                "content", msg.content
-            ));
-        }
-
-        // Call DeepSeek API for AI reply
-        String aiContent = deepSeekService.chat(history);
-        ChatMessage aiMsg = new ChatMessage(msgIdSeq.incrementAndGet(), sessionId, "ai", aiContent);
-        messagesMap.get(sessionId).add(aiMsg);
-
-        // \u8FD4\u56DE\u7ED3\u679C
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", aiMsg.id);
-        result.put("sessionId", aiMsg.sessionId);
-        result.put("role", aiMsg.role);
-        result.put("content", aiMsg.content);
-        result.put("timestamp", aiMsg.timestamp);
-        result.put("emotionTags", aiMsg.emotionTags);
-        return Result.success(result);
     }
 
     /**
      * POST /api/chat/end-session
-     * \u7ED3\u675F\u6307\u5B9A\u4F1A\u8BDD
+     * 结束指定会话
      */
     @PostMapping("/end-session")
-    public Result<Void> endSession(@RequestBody Map<String, Object> body) {
-        Long sessionId = Long.valueOf(body.get("sessionId").toString());
-        ChatSession session = sessions.get(sessionId);
-        if (session != null) {
-            session.ended = true;
+    public Result<Void> endSession(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        try {
+            Long userId = requireUserId(request);
+            Long sessionId = Long.valueOf(body.get("sessionId").toString());
+
+            // 校验归属
+            ConversationSession session = sessionMapper.selectById(sessionId);
+            if (session == null || !session.getUserId().equals(userId)) {
+                return Result.error(403, "无效的会话");
+            }
+
+            LambdaUpdateWrapper<ConversationSession> updateWrapper = new LambdaUpdateWrapper<ConversationSession>()
+                    .eq(ConversationSession::getId, sessionId)
+                    .eq(ConversationSession::getUserId, userId)
+                    .set(ConversationSession::getStatus, "closed")
+                    .set(ConversationSession::getEndTime, LocalDateTime.now());
+            sessionMapper.update(null, updateWrapper);
+
+            return Result.success();
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
         }
-        return Result.success();
     }
 
     /**
      * POST /api/chat/satisfaction
-     * \u63D0\u4EA4\u6EE1\u610F\u5EA6\u8BC4\u4EF7
+     * 提交满意度评价
      */
     @PostMapping("/satisfaction")
-    public Result<Void> submitSatisfaction(@RequestBody Map<String, Object> body) {
-        // \u4EC5\u8BB0\u5F55\u65E5\u5FD7\uFF0C\u540E\u7EED\u53EF\u5B58\u5165\u6570\u636E\u5E93
-        return Result.success();
+    public Result<Void> submitSatisfaction(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        try {
+            Long userId = requireUserId(request);
+            Long sessionId = Long.valueOf(body.get("sessionId").toString());
+            String rating = (String) body.get("rating");
+
+            if (rating == null) {
+                return Result.error(400, "评价不能为空");
+            }
+
+            // 转换满意度（前端传的 rating 值：helpful/neutral/unhelpful）
+            int satisfactionValue;
+            switch (rating) {
+                case "helpful":
+                    satisfactionValue = 3;
+                    break;
+                case "neutral":
+                    satisfactionValue = 2;
+                    break;
+                case "unhelpful":
+                    satisfactionValue = 1;
+                    break;
+                default:
+                    return Result.error(400, "无效的评价");
+            }
+
+            // 校验归属
+            ConversationSession session = sessionMapper.selectById(sessionId);
+            if (session == null || !session.getUserId().equals(userId)) {
+                return Result.error(403, "无效的会话");
+            }
+
+            LambdaUpdateWrapper<ConversationSession> updateWrapper = new LambdaUpdateWrapper<ConversationSession>()
+                    .eq(ConversationSession::getId, sessionId)
+                    .eq(ConversationSession::getUserId, userId)
+                    .set(ConversationSession::getSatisfaction, satisfactionValue);
+            sessionMapper.update(null, updateWrapper);
+
+            return Result.success();
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
+        }
     }
 }
