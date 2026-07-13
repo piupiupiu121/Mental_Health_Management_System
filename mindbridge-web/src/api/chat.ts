@@ -9,6 +9,7 @@ export interface ChatSession {
   title: string;
   lastMessage: string;
   updatedAt: string;
+  messageCount: number;
 }
 
 /** 娑堟伅 */
@@ -67,6 +68,13 @@ export function sendMessage(
 /**
  * 缁撴潫鎸囧畾浼氳瘽
  * POST /api/chat/end-session
+/** 绉嶅湀锛堣蒋鍒犻櫎锛夋寚瀹氫細璇? * PUT /api/chat/sessions/:sessionId/hide
+ */
+export function deleteSession(sessionId: number): Promise<ApiResponse<void>> {
+  return request.put(`/api/chat/sessions/${sessionId}/hide`).then((res) => res.data);
+}
+
+/** 钂嬮栨寚瀹氫細璇? * POST /api/chat/end-session
  */
 export function endSession(sessionId: number): Promise<ApiResponse<void>> {
   return request.post("/api/chat/end-session", { sessionId }).then((res) => res.data);

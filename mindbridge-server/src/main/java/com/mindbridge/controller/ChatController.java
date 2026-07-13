@@ -49,7 +49,6 @@ public class ChatController {
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
             return jwtUtil.getUserIdFromToken(bearerToken.substring(7));
         }
-        // 不允许使用测试默认值，JWT 失效时直接返回 null 由调用方处理
         return null;
     }
 
@@ -68,7 +67,7 @@ public class ChatController {
 
     /**
      * GET /api/chat/sessions
-     * 获取当前用户的活跃会话列表
+     * 获取当前用户的活跃会话列表（过滤掉状态为 hidden 的会话）
      */
     @GetMapping("/sessions")
     public Result<List<Map<String, Object>>> getSessions(HttpServletRequest request) {
@@ -77,7 +76,7 @@ public class ChatController {
 
             LambdaQueryWrapper<ConversationSession> wrapper = new LambdaQueryWrapper<ConversationSession>()
                     .eq(ConversationSession::getUserId, userId)
-                    .eq(ConversationSession::getStatus, "active")
+                    .ne(ConversationSession::getStatus, "hidden")   // 过滤已隐藏的会话
                     .orderByDesc(ConversationSession::getStartTime);
 
             List<ConversationSession> sessions = sessionMapper.selectList(wrapper);
@@ -86,8 +85,9 @@ public class ChatController {
                 Map<String, Object> m = new HashMap<>();
                 m.put("id", s.getId());
                 m.put("title", s.getSessionTitle() != null ? s.getSessionTitle() : "新的疏导对话");
-                m.put("lastMessage", ""); // 前端展示用，暂不查询
+                m.put("lastMessage", "");   // 可根据需要查询最后一条消息
                 m.put("updatedAt", s.getStartTime() != null ? s.getStartTime().toString() : "");
+                m.put("messageCount", s.getMessageCount() != null ? s.getMessageCount() : 0);
                 return m;
             }).collect(Collectors.toList());
 
@@ -135,7 +135,6 @@ public class ChatController {
         try {
             Long userId = requireUserId(request);
 
-            // 校验会话归属
             ConversationSession session = sessionMapper.selectById(sessionId);
             if (session == null || !session.getUserId().equals(userId)) {
                 return Result.error(403, "无权访问该会话");
@@ -152,7 +151,6 @@ public class ChatController {
                 m.put("id", msg.getId());
                 m.put("sessionId", msg.getSessionId());
                 m.put("role", msg.getRole());
-                // AES 解密后返回前端
                 String plainContent = AESUtil.decrypt(msg.getContent());
                 m.put("content", plainContent != null ? plainContent : msg.getContent());
                 m.put("timestamp", msg.getCreateTime() != null ? msg.getCreateTime().toString() : "");
@@ -182,13 +180,12 @@ public class ChatController {
                 return Result.error(400, "消息内容不能为空");
             }
 
-            // 校验会话存在且归属于当前用户
             ConversationSession session = sessionMapper.selectById(sessionId);
             if (session == null || !session.getUserId().equals(userId)) {
                 return Result.error(403, "无效的会话");
             }
 
-            // 1. 保存用户消息（AES 加密）
+            // 保存用户消息
             ConversationMessage userMsg = new ConversationMessage();
             userMsg.setSessionId(sessionId);
             userMsg.setUserId(userId);
@@ -197,12 +194,11 @@ public class ChatController {
             userMsg.setCreateTime(LocalDateTime.now());
             messageMapper.insert(userMsg);
 
-            // 2. 构建对话历史并调用 DeepSeek API
+            // 构建对话历史
             List<Map<String, String>> history = new ArrayList<>();
             history.add(Map.of("role", "system", "content",
                     deepSeekService.getSystemPromptByStyle(styleKey)));
 
-            // 查询该会话所有消息（解密后放入历史）
             LambdaQueryWrapper<ConversationMessage> msgWrapper = new LambdaQueryWrapper<ConversationMessage>()
                     .eq(ConversationMessage::getSessionId, sessionId)
                     .orderByAsc(ConversationMessage::getCreateTime);
@@ -215,10 +211,10 @@ public class ChatController {
                 ));
             }
 
-            // 3. 获取 AI 回复
+            // 调用 AI
             String aiContent = deepSeekService.chat(history);
 
-            // 4. 保存 AI 回复（AES 加密）
+            // 保存 AI 回复
             ConversationMessage aiMsg = new ConversationMessage();
             aiMsg.setSessionId(sessionId);
             aiMsg.setUserId(userId);
@@ -227,7 +223,7 @@ public class ChatController {
             aiMsg.setCreateTime(LocalDateTime.now());
             messageMapper.insert(aiMsg);
 
-            // 5. 更新会话的 messageCount 和 sessionTitle
+            // 更新会话
             session.setMessageCount(session.getMessageCount() != null ? session.getMessageCount() + 2 : 2);
             if (session.getSessionTitle() == null || session.getSessionTitle().equals("新的疏导对话")) {
                 String title = content.length() > 20 ? content.substring(0, 20) + "..." : content;
@@ -235,7 +231,6 @@ public class ChatController {
             }
             sessionMapper.updateById(session);
 
-            // 6. 返回 AI 回复（明文）
             Map<String, Object> result = new HashMap<>();
             result.put("id", aiMsg.getId());
             result.put("sessionId", aiMsg.getSessionId());
@@ -260,7 +255,6 @@ public class ChatController {
             Long userId = requireUserId(request);
             Long sessionId = Long.valueOf(body.get("sessionId").toString());
 
-            // 校验归属
             ConversationSession session = sessionMapper.selectById(sessionId);
             if (session == null || !session.getUserId().equals(userId)) {
                 return Result.error(403, "无效的会话");
@@ -271,6 +265,32 @@ public class ChatController {
                     .eq(ConversationSession::getUserId, userId)
                     .set(ConversationSession::getStatus, "closed")
                     .set(ConversationSession::getEndTime, LocalDateTime.now());
+            sessionMapper.update(null, updateWrapper);
+
+            return Result.success();
+        } catch (RuntimeException e) {
+            return Result.error(401, e.getMessage());
+        }
+    }
+
+    /**
+     * PUT /api/chat/sessions/{sessionId}/hide
+     * 软删除（隐藏）指定会话，将 status 更新为 "hidden"
+     */
+    @PutMapping("/sessions/{sessionId}/hide")
+    public Result<Void> hideSession(@PathVariable Long sessionId, HttpServletRequest request) {
+        try {
+            Long userId = requireUserId(request);
+
+            ConversationSession session = sessionMapper.selectById(sessionId);
+            if (session == null || !session.getUserId().equals(userId)) {
+                return Result.error(403, "无效的会话");
+            }
+
+            LambdaUpdateWrapper<ConversationSession> updateWrapper = new LambdaUpdateWrapper<ConversationSession>()
+                    .eq(ConversationSession::getId, sessionId)
+                    .eq(ConversationSession::getUserId, userId)
+                    .set(ConversationSession::getStatus, "hidden");
             sessionMapper.update(null, updateWrapper);
 
             return Result.success();
@@ -294,7 +314,6 @@ public class ChatController {
                 return Result.error(400, "评价不能为空");
             }
 
-            // 转换满意度（前端传的 rating 值：helpful/neutral/unhelpful）
             int satisfactionValue;
             switch (rating) {
                 case "helpful":
@@ -310,7 +329,6 @@ public class ChatController {
                     return Result.error(400, "无效的评价");
             }
 
-            // 校验归属
             ConversationSession session = sessionMapper.selectById(sessionId);
             if (session == null || !session.getUserId().equals(userId)) {
                 return Result.error(403, "无效的会话");

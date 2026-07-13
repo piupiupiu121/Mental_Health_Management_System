@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   ChatDotRound,
   EditPen,
@@ -10,6 +10,7 @@ import {
   Close,
   ArrowDown,
   Check,
+  Delete,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import * as chatApi from "@/api/chat";
@@ -106,12 +107,14 @@ const userInitial = computed(() => {
 
 /** 当前会话是否可发送消息 */
 const canSend = computed(() => {
+  // 允许在空白欢迎界面发送第一条消息（自动创建会话）
+  const canSendWhenNoSession = currentSessionId.value === null && messages.value.length === 0;
   return (
-    currentSessionId.value !== null &&
     inputText.value.trim().length > 0 &&
     !isLoading.value &&
     !showSatisfaction.value &&
-    !isSessionEnded.value
+    !isSessionEnded.value &&
+    (currentSessionId.value !== null || canSendWhenNoSession)
   );
 });
 
@@ -192,12 +195,75 @@ async function createNewSession() {
 }
 
 /**
+ * 删除（软删除）指定会话
+ */
+async function handleDeleteSession(sessionId: number) {
+  try {
+    await ElMessageBox.confirm(
+      "确定要删除该对话吗？删除后可从「新建对话」重新开始。",
+      "删除确认",
+      {
+        confirmButtonText: "确定删除",
+        cancelButtonText: "取消",
+        type: "warning",
+      }
+    );
+  } catch {
+    // 用户取消操作，不做任何处理
+    return;
+  }
+
+  try {
+    await chatApi.deleteSession(sessionId);
+  } catch {
+    ElMessage.error("删除失败，请检查网络");
+    return;
+  }
+
+  // 从本地列表中移除
+  const idx = sessions.value.findIndex((s) => s.id === sessionId);
+  if (idx === -1) return;
+  sessions.value.splice(idx, 1);
+
+  // 如果删除的是当前会话，切换到其他或回到欢迎界面
+  if (sessionId === currentSessionId.value) {
+    if (sessions.value.length > 0) {
+      await switchSession(sessions.value[0].id);
+    } else {
+      currentSessionId.value = null;
+      messages.value = [];
+      showSatisfaction.value = false;
+      submittedSatisfaction.value = false;
+      isSessionEnded.value = false;
+    }
+  }
+}
+
+/**
  * 发送消息
  */
 async function handleSend() {
   if (!canSend.value) return;
   const content = inputText.value.trim();
   inputText.value = "";
+
+  // 如果在空白欢迎界面发送，先创建新会话
+  if (currentSessionId.value === null) {
+    try {
+      const res = await chatApi.newSession();
+      if (res.code === 200 && res.data) {
+        const session = res.data;
+        sessions.value.unshift(session);
+        currentSessionId.value = session.id;
+      } else {
+        ElMessage.error("创建会话失败，请稍后重试");
+        return;
+      }
+    } catch {
+      ElMessage.error("创建会话失败，请检查网络");
+      return;
+    }
+  }
 
   // 追加用户消息（立即显示）
   const userMsg: ChatMessage = {
@@ -341,16 +407,14 @@ function checkMobile() {
 async function initPage() {
   pageLoading.value = true;
   try {
+    // 获取会话列表，展示在左侧（不自动打开任何会话）
     const res = await chatApi.getSessions();
-    if (res.code === 200 && res.data && res.data.length > 0) {
+    if (res.code === 200 && res.data) {
       sessions.value = res.data;
-      await switchSession(res.data[0].id);
-    } else {
-      await createNewSession();
     }
+    // currentSessionId 保持为 null，页面停留在空白欢迎界面
   } catch {
-    // 后端未就绪，保留空状态
-    pageLoading.value = false;
+    // 获取列表失败时保留空状态（显示欢迎引导语）
   } finally {
     pageLoading.value = false;
   }
@@ -433,6 +497,13 @@ watch(
             <div class="session-title">{{ session.title || "新的疏导对话" }}</div>
             <div class="session-preview">{{ session.lastMessage || "暂无消息" }}</div>
           </div>
+          <button
+            class="session-delete-btn"
+            title="删除对话"
+            @click.stop="handleDeleteSession(session.id)"
+          >
+            <el-icon :size="14"><Delete /></el-icon>
+          </button>
         </div>
       </div>
     </aside>
@@ -782,6 +853,7 @@ watch(
 }
 
 .session-item {
+  position: relative;
   padding: 12px 14px;
   border-radius: 10px;
   cursor: pointer;
@@ -795,6 +867,36 @@ watch(
 
 .session-item.active {
   background: #eef4fb;
+}
+
+.session-delete-btn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #c0c8d0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.session-item:hover .session-delete-btn {
+  opacity: 1;
+}
+
+.session-delete-btn:hover {
+  background: rgba(245, 108, 108, 0.10);
+  color: #f56c6c;
 }
 
 .session-info {
@@ -1352,6 +1454,11 @@ watch(
 
   .chat-sidebar.sidebar-mobile-open {
     transform: translateX(0);
+  }
+
+  /* 移动端删除按钮始终可见 */
+  .session-delete-btn {
+    opacity: 1;
   }
 
   .chat-main {
