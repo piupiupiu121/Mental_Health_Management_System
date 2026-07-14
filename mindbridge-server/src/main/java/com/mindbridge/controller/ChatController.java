@@ -7,12 +7,15 @@ import com.mindbridge.entity.ConversationSession;
 import com.mindbridge.mapper.ConversationMessageMapper;
 import com.mindbridge.mapper.ConversationSessionMapper;
 import com.mindbridge.service.DeepSeekService;
+import com.mindbridge.service.RAGService;
 import com.mindbridge.util.AESUtil;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -32,6 +35,9 @@ public class ChatController {
 
     @Autowired
     private DeepSeekService deepSeekService;
+
+    @Autowired
+    private RAGService ragService;
 
     @Autowired
     private ConversationSessionMapper sessionMapper;
@@ -194,10 +200,20 @@ public class ChatController {
             userMsg.setCreateTime(LocalDateTime.now());
             messageMapper.insert(userMsg);
 
-            // 构建对话历史
+            // 构建 System Prompt（RAG 增强）
+            String systemPrompt = deepSeekService.getSystemPromptByStyle(styleKey);
+            try {
+                java.util.List<String> knowledge = ragService.retrieve(content, 3);
+                if (knowledge != null && !knowledge.isEmpty()) {
+                    String ragContext = String.join("\n---\n", knowledge);
+                    systemPrompt = systemPrompt + "\n\n【可参考的心理学知识】\n" + ragContext;
+                }
+            } catch (Exception e) {
+                LoggerFactory.getLogger(ChatController.class).warn("RAG retrieval failed: {}", e.getMessage());
+            }
+
             List<Map<String, String>> history = new ArrayList<>();
-            history.add(Map.of("role", "system", "content",
-                    deepSeekService.getSystemPromptByStyle(styleKey)));
+            history.add(Map.of("role", "system", "content", systemPrompt));
 
             LambdaQueryWrapper<ConversationMessage> msgWrapper = new LambdaQueryWrapper<ConversationMessage>()
                     .eq(ConversationMessage::getSessionId, sessionId)

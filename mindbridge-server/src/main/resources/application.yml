@@ -68,3 +68,10 @@ deepseek:
   model: deepseek-chat
   # 响应延迟（毫秒），AI 回复前模拟倾听思考
   response-delay-ms: 800
+
+# RAG 知识库配置
+rag:
+  embedding-url: http://localhost:5000
+  chroma-url: http://localhost:8000
+  chroma-collection: psy_knowledge
+  top-k: 3
