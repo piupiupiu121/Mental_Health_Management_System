@@ -51,8 +51,8 @@ public class RAGService {
             return Collections.emptyList();
         }
         List<Float> queryEmbedding = embed(query);
-        String collection = ragProperties.getChromaCollection();
-        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + collection + "/query";
+        String collectionUuid = ragProperties.getChromaCollectionUuid();
+        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + collectionUuid + "/query";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         Map<String, Object> requestBody = new HashMap<>();
