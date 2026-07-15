@@ -1,0 +1,5 @@
+# Python虚拟环境
+rag_env/
+mindbridge-Chroma/rag_env/
+*.pyc
+__pycache__/
