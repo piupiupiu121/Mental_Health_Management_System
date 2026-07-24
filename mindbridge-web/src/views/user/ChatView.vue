@@ -283,67 +283,103 @@ async function handleSend() {
     if (session.title === "新的疏导对话" || !session.title) {
       session.title = content.length > 20 ? content.slice(0, 20) + "..." : content;
     }
+    session.messageCount = (session.messageCount || 0) + 1;
   }
 
-  // 调用后端 API 获取 AI 回复
-  // 倾听阶段：1.5s 内显示"小桥正在倾听..."
+  // 调用后端流式 API
   isLoading.value = true;
   typingText.value = "";
   listeningDone = false;
 
-  // 第一步：倾听动画（与后端延迟对应，前端保证最小显示时间）
-  await new Promise<void>((resolve) => {
-    const delayMs = 1500;
-    typingTimer = window.setTimeout(() => {
-      listeningDone = true;
-      typingTimer = null;
-      resolve();
-    }, delayMs);
-  });
+  // 倾听阶段：与服务端响应延迟对齐
+  const listeningStart = Date.now();
+  const listeningDelay = 800;
 
-  // 第二步：调用后端接口
-  try {
-    const res = await chatApi.sendMessage(
-      currentSessionId.value!,
-      content,
-      styleMap[selectedStyle.value]
-    );
-    if (res.code === 200 && res.data) {
-      // 清理等待定时器
+  // 使用流式 API 接收 SSE 事件
+  let fullText = "";
+  let hasReceivedDelta = false;
+
+  const stream = chatApi.sendMessageStream(
+    currentSessionId.value!,
+    content,
+    styleMap[selectedStyle.value],
+    // onDelta
+    (delta: string) => {
+      if (!hasReceivedDelta) {
+        hasReceivedDelta = true;
+        listeningDone = true;
+        typingText.value = "";
+        if (typingTimer !== null) {
+          clearTimeout(typingTimer);
+          typingTimer = null;
+        }
+      }
+      fullText += delta;
+      typingText.value += delta;
+      scrollToBottom(false);
+    },
+    // onDone
+    () => {
+      listeningDone = true;
       if (typingTimer !== null) {
         clearTimeout(typingTimer);
         typingTimer = null;
       }
-      // 打字机效果逐字显示 AI 回复
-      const fullText = res.data.content;
-      typingText.value = "";
-      let idx = 0;
-      const intervalMs = 30; // 每 30ms 一个字
-      typingTimer = window.setInterval(() => {
-        if (idx < fullText.length) {
-          typingText.value += fullText.charAt(idx);
-          idx++;
-          scrollToBottom(false);
-        } else {
-          // 打字机完成：写入真实消息，结束加载
-          if (typingTimer !== null) {
-            clearInterval(typingTimer);
-            typingTimer = null;
-          }
-          messages.value.push({ ...res.data!, content: fullText });
-          typingText.value = "";
-          isLoading.value = false;
-          nextTick(() => scrollToBottom(true));
-        }
-      }, intervalMs);
-    } else {
+
+      if (fullText.length > 0) {
+        const aiMsg: ChatMessage = {
+          id: Date.now(),
+          sessionId: currentSessionId.value!,
+          role: "ai",
+          content: fullText,
+          timestamp: new Date().toISOString(),
+        };
+        messages.value.push(aiMsg);
+      }
+
       typingText.value = "";
       isLoading.value = false;
+      hasReceivedDelta = false;
+      fullText = "";
+      nextTick(() => scrollToBottom(true));
+    },
+    // onError
+    (err: Error) => {
+      listeningDone = true;
+      if (typingTimer !== null) {
+        clearTimeout(typingTimer);
+        typingTimer = null;
+      }
+      typingText.value = "";
+      isLoading.value = false;
+      if (fullText.length === 0) {
+        ElMessage.error("流式请求失败，请稍后重试: " + err.message);
+      } else {
+        const partialMsg: ChatMessage = {
+          id: Date.now(),
+          sessionId: currentSessionId.value!,
+          role: "ai",
+          content: fullText,
+          timestamp: new Date().toISOString(),
+        };
+        messages.value.push(partialMsg);
+      }
+      hasReceivedDelta = false;
+      fullText = "";
+      nextTick(() => scrollToBottom(true));
     }
-  } catch {
-    typingText.value = "";
-    isLoading.value = false;
-    ElMessage.error("请求失败，请稍后重试");
+  );
+
+  // 保底倾听定时器
+  const elapsed = Date.now() - listeningStart;
+  const remainingDelay = Math.max(0, listeningDelay - elapsed);
+  if (!hasReceivedDelta) {
+    typingTimer = window.setTimeout(() => {
+      if (!hasReceivedDelta) {
+        listeningDone = true;
+      }
+      typingTimer = null;
+    }, remainingDelay);
   }
 }
 

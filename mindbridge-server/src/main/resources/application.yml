@@ -1,9 +1,17 @@
 ﻿server:
   port: 8081
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 spring:
   application:
     name: mindbridge-server
+
+  messages:
+    encoding: UTF-8
 
   # 数据源配置
   datasource:
@@ -75,3 +83,11 @@ rag:
   chroma-url: http://localhost:8000
   chroma-collection: psy_knowledge
   top-k: 3
+
+# 日志编码配置
+logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
+  file:
+    encoding: UTF-8

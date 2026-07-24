@@ -1,5 +1,100 @@
-﻿import request from "./index";
+import request from "./index";
 import type { ApiResponse } from "./index";
+
+
+/**
+ * 流式发送消息，通过 SSE 逐字接收 AI 回复
+ * POST /api/chat/send-stream
+ *
+ * @param onDelta - 每次收到文本片段的回调
+ * @param onDone - 流结束的回调
+ * @param onError - 出错的回调
+ */
+export function sendMessageStream(
+  sessionId: number,
+  content: string,
+  styleKey: string,
+  onDelta: (delta: string) => void,
+  onDone: () => void,
+  onError: (err: Error) => void
+): { abort: () => void } {
+  const token = localStorage.getItem('token');
+  const BASE_URL = 'http://localhost:8081';
+  const controller = new AbortController();
+
+  fetch(BASE_URL + '/api/chat/send-stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + (token || ''),
+    },
+    body: JSON.stringify({ sessionId, content, styleKey }),
+    signal: controller.signal,
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        onError(new Error('HTTP ' + response.status + ': ' + errText));
+        return;
+      }
+
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE 协议：消息以换行分隔，每行以 data: 开头
+        const parts = buffer.split('\n');
+        buffer = parts.pop() || '';
+
+        for (const line of parts) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          // SSE 格式：'data:' 开头，后面可能跟空格
+          const dataPrefix = 'data:';
+          if (trimmed.startsWith(dataPrefix)) {
+            let raw = trimmed.substring(dataPrefix.length);
+            if (raw.startsWith(' ')) {
+              raw = raw.substring(1);
+            }
+
+            const data = raw.trim();
+            if (data === '[DONE]') {
+              onDone();
+              return;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.delta) {
+                onDelta(parsed.delta);
+              } else if (parsed.error) {
+                onError(new Error(parsed.error));
+                return;
+              }
+            } catch (e) {
+              // 忽略解析失败的行
+            }
+          }
+        }
+      }
+
+      // 流自然结束
+      onDone();
+    })
+    .catch((err) => {
+      if (err.name === 'AbortError') return;
+      onError(err);
+    });
+
+  return { abort: () => controller.abort() };
+}
+
 
 /* ===== 绫诲瀷瀹氫箟 ===== */
 

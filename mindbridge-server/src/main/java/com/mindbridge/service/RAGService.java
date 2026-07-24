@@ -10,20 +10,65 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+
 import java.util.*;
 
 @Service
 public class RAGService {
     private static final Logger log = LoggerFactory.getLogger(RAGService.class);
-    @Autowired private RagProperties ragProperties;
-    @Autowired private RestTemplate restTemplate;
+
+    @Autowired
+    private RagProperties ragProperties;
+
+    @Autowired
+    private RestTemplate restTemplate;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // 缓存集合的 UUID
+    private volatile String collectionUuid;
+
+    /**
+     * 获取指定集合的 UUID，先从 Chroma 查询，并缓存结果
+     */
+    private String getCollectionUuid(String collectionName) {
+        if (collectionUuid != null) {
+            return collectionUuid;
+        }
+        synchronized (this) {
+            if (collectionUuid != null) {
+                return collectionUuid;
+            }
+            String listUrl = ragProperties.getChromaUrl() + "/api/v1/collections";
+            log.info("[RAG] 获取集合列表：{}", listUrl);
+            try {
+                ResponseEntity<String> resp = restTemplate.getForEntity(listUrl, String.class);
+                if (resp.getStatusCode().is2xxSuccessful() && resp.hasBody()) {
+                    JsonNode root = objectMapper.readTree(resp.getBody());
+                    if (root.isArray()) {
+                        for (JsonNode col : root) {
+                            if (collectionName.equals(col.path("name").asText())) {
+                                collectionUuid = col.path("id").asText();
+                                log.info("[RAG] 集合 '{}' 的 UUID = {}", collectionName, collectionUuid);
+                                return collectionUuid;
+                            }
+                        }
+                    }
+                }
+                throw new RuntimeException("未找到集合: " + collectionName);
+            } catch (Exception e) {
+                log.error("[RAG] 获取集合 UUID 失败", e);
+                throw new RuntimeException("无法获取集合 UUID", e);
+            }
+        }
+    }
 
     public List<Float> embed(String text) {
         String url = ragProperties.getEmbeddingUrl() + "/embed";
         if (text == null || text.trim().isEmpty()) {
             throw new IllegalArgumentException("text must not be empty");
         }
+        log.info("[RAG] 开始向量化查询文本: \"{}\"", text.length() > 50 ? text.substring(0, 50) + "..." : text);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         Map<String, String> body = Collections.singletonMap("text", text);
@@ -40,19 +85,25 @@ public class RAGService {
             }
             List<Float> embedding = new ArrayList<>();
             for (JsonNode v : embNode) { embedding.add((float) v.asDouble()); }
+            log.info("[RAG] 向量化成功，维度: {}", embedding.size());
             return embedding;
         } catch (JsonProcessingException e) {
+            log.error("[RAG] 解析 embedding 响应 JSON 失败: {}", e.getMessage());
             throw new RuntimeException("Failed to parse embedding response: " + e.getMessage(), e);
         }
     }
 
     public List<String> retrieve(String query, int topK) {
         if (query == null || query.trim().isEmpty()) {
+            log.warn("[RAG] 查询文本为空，返回空列表");
             return Collections.emptyList();
         }
+        log.info("[RAG] 开始检索 topK={}, query=\"{}\"", topK, query.length() > 30 ? query.substring(0, 30) + "..." : query);
         List<Float> queryEmbedding = embed(query);
-        String collectionUuid = ragProperties.getChromaCollectionUuid();
-        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + collectionUuid + "/query";
+        // 使用集合 UUID 而非名称
+        String uuid = getCollectionUuid(ragProperties.getChromaCollection());
+        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + uuid + "/query";
+        log.info("[RAG] 请求 Chroma URL: {}", url);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         Map<String, Object> requestBody = new HashMap<>();
@@ -63,12 +114,13 @@ public class RAGService {
         try {
             ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
             if (!response.getStatusCode().is2xxSuccessful() || !response.hasBody()) {
-                log.warn("Chroma query failed: {}", response.getStatusCode());
+                log.warn("[RAG] Chroma 查询失败，HTTP Status: {}", response.getStatusCode());
                 return Collections.emptyList();
             }
             JsonNode root = objectMapper.readTree(response.getBody());
             JsonNode documents = root.path("documents");
             if (!documents.isArray() || documents.size() == 0) {
+                log.warn("[RAG] Chroma 返回结果中无 documents 字段或为空");
                 return Collections.emptyList();
             }
             JsonNode firstBatch = documents.get(0);
@@ -78,10 +130,22 @@ public class RAGService {
                     if (doc != null && !doc.isNull()) { results.add(doc.asText()); }
                 }
             }
-            log.info("RAG retrieved {} documents for query: {}", results.size(), query);
+            log.info("[RAG] 检索成功，共 {} 条文档", results.size());
+            for (int i = 0; i < results.size(); i++) {
+                String doc = results.get(i);
+                // 修复从 Chroma 返回时可能出现的中文乱码（ISO-8859-1 -> UTF-8 重编码）
+                try {
+                    byte[] bytes = doc.getBytes("ISO-8859-1");
+                    doc = new String(bytes, "UTF-8");
+                } catch (Exception ignored) {
+                }
+                String preview = doc;
+                if (preview.length() > 100) { preview = preview.substring(0, 100) + "..."; }
+                log.info("[RAG]   文档[{}]: {}", i, preview);
+            }
             return results;
         } catch (Exception e) {
-            log.error("Chroma query error: {}", e.getMessage());
+            log.error("[RAG] Chroma 查询异常: {} - {}", e.getClass().getSimpleName(), e.getMessage());
             return Collections.emptyList();
         }
     }

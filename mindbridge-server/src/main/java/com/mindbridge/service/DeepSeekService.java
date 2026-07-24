@@ -9,8 +9,14 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.function.Consumer;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.BodyInserters;
+import reactor.core.publisher.Flux;
 
 /**
  * DeepSeek LLM Chat Service
@@ -21,6 +27,8 @@ public class DeepSeekService {
 
     @Autowired
     private DeepSeekProperties deepSeekProperties;
+
+    private static final Logger log = LoggerFactory.getLogger(DeepSeekService.class);
 
     private final RestTemplate restTemplate = new RestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -154,6 +162,83 @@ public class DeepSeekService {
         } catch (RestClientException e) {
             throw new RuntimeException("DeepSeek API network error: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Stream chat messages to DeepSeek API and receive tokens via callbacks
+     *
+     * @param messages  history messages (system + conversation)
+     * @param onToken   callback for each text token
+     * @param onComplete callback when stream completes normally
+     * @param onError   callback when an error occurs
+     */
+    public void chatStream(List<Map<String, String>> messages,
+                           Consumer<String> onToken,
+                           Runnable onComplete,
+                           Consumer<Throwable> onError) {
+        String url = deepSeekProperties.getBaseUrl() + "/chat/completions";
+        String apiKey = deepSeekProperties.getApiKey();
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("model", deepSeekProperties.getModel());
+        requestBody.put("messages", messages);
+        requestBody.put("temperature", 0.7);
+        requestBody.put("max_tokens", 2000);
+        requestBody.put("stream", true);
+
+        log.info("[DeepSeekStream] 开始流式调用, model={}", deepSeekProperties.getModel());
+
+        WebClient webClient = WebClient.builder()
+                .codecs(config -> config.defaultCodecs().maxInMemorySize(10 * 1024 * 1024))
+                .build();
+
+        webClient.post()
+                .uri(url)
+                .header("Authorization", "Bearer " + apiKey)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(BodyInserters.fromValue(requestBody))
+                .retrieve()
+                .bodyToFlux(String.class)
+                .timeout(java.time.Duration.ofSeconds(120))
+                .doOnError(error -> {
+                    log.error("[DeepSeekStream] 流式调用异常: {} - {}", error.getClass().getSimpleName(), error.getMessage());
+                    onError.accept(error);
+                })
+                .subscribe(
+                        rawLine -> {
+                            if (rawLine == null || rawLine.isEmpty()) return;
+                            if (!rawLine.startsWith("data: ")) return;
+
+                            String jsonStr = rawLine.substring(6).trim();
+
+                            if ("[DONE]".equals(jsonStr)) {
+                                log.info("[DeepSeekStream] 收到 [DONE]，流结束");
+                                onComplete.run();
+                                return;
+                            }
+
+                            try {
+                                JsonNode root = objectMapper.readTree(jsonStr);
+                                JsonNode choices = root.path("choices");
+                                if (!choices.isArray() || choices.isEmpty()) return;
+
+                                JsonNode delta = choices.get(0).path("delta");
+                                JsonNode contentNode = delta.path("content");
+                                if (!contentNode.isNull() && contentNode.isTextual()) {
+                                    String token = contentNode.asText();
+                                    if (!token.isEmpty()) {
+                                        onToken.accept(token);
+                                    }
+                                }
+                            } catch (Exception e) {
+                                log.warn("[DeepSeekStream] 解析 SSE 事件失败: {}", e.getMessage());
+                            }
+                        },
+                        error -> {
+                            log.error("[DeepSeekStream] 流式订阅异常: {} - {}", error.getClass().getSimpleName(), error.getMessage());
+                            onError.accept(error);
+                        }
+                );
     }
 }
 
