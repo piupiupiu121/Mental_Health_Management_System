@@ -19,7 +19,7 @@ public class DeepSeekProperties {
     private String baseUrl = "https://api.deepseek.com/v1";
 
     /** 模型名称 */
-    private String model = "deepseek-chat";
+    private String model = "deepseek-v4-flash";
 
     /**
      * 响应延迟（毫秒），用于前端模拟倾听状态

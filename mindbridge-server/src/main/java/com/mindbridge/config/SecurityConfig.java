@@ -27,12 +27,15 @@ public class SecurityConfig {
             "/api/user/captcha",
             "/api/user/login",
             "/api/user/register",
-            "/api/user/send-email-code"
+            "/api/user/send-email-code",
+            // SseEmitter 流式接口，内部已通过 requireUserId() 自行验证 JWT
+            "/api/chat/send-stream"
     };
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                
             // 关闭 CSRF（前后端分离不需要）
             .csrf(csrf -> csrf.disable())
             // 无状态会话（不创建 Session）

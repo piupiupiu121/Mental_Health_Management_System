@@ -286,91 +286,176 @@ async function handleSend() {
     session.messageCount = (session.messageCount || 0) + 1;
   }
 
-  // 调用后端流式 API
+  // 调用后端流式 API（直接 fetch + ReadableStream）
   isLoading.value = true;
   typingText.value = "";
   listeningDone = false;
 
-  // 倾听阶段：与服务端响应延迟对齐
   const listeningStart = Date.now();
   const listeningDelay = 800;
-
-  // 使用流式 API 接收 SSE 事件
   let fullText = "";
   let hasReceivedDelta = false;
+  let streamAborted = false;
 
-  const stream = chatApi.sendMessageStream(
-    currentSessionId.value!,
-    content,
-    styleMap[selectedStyle.value],
-    // onDelta
-    (delta: string) => {
-      if (!hasReceivedDelta) {
-        hasReceivedDelta = true;
-        listeningDone = true;
-        typingText.value = "";
-        if (typingTimer !== null) {
-          clearTimeout(typingTimer);
-          typingTimer = null;
+  const token = localStorage.getItem("token");
+  const BASE_URL = "http://localhost:8081";
+  const abortController = new AbortController();
+
+  // 300 秒超时保护，防止连接挂死
+  const streamTimeout = setTimeout(() => {
+    streamAborted = true;
+    abortController.abort();
+    console.error("[Chat] 流式请求超时 300s");
+  }, 300_000);
+
+  fetch(BASE_URL + "/api/chat/send-stream", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + (token || ""),
+    },
+    body: JSON.stringify({
+      sessionId: currentSessionId.value,
+      content: content,
+      styleKey: styleMap[selectedStyle.value],
+    }),
+    signal: abortController.signal,
+  })
+    .then(async (response) => {
+      clearTimeout(streamTimeout);
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        throw new Error("HTTP " + response.status + ": " + errText);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // 按换行分割 SSE 事件
+        const parts = buffer.split("\n");
+        buffer = parts.pop() || "";
+
+        for (const line of parts) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          const dataPrefix = "data:";
+          if (!trimmed.startsWith(dataPrefix)) continue;
+          let raw = trimmed.substring(dataPrefix.length).trim();
+
+          // ---- 命令事件 ----
+          if (raw === "[DONE]") {
+            listeningDone = true;
+            if (typingTimer !== null) {
+              clearTimeout(typingTimer);
+              typingTimer = null;
+            }
+            if (fullText.length > 0) {
+              messages.value.push({
+                id: Date.now(),
+                sessionId: currentSessionId.value,
+                role: "ai",
+                content: fullText,
+                timestamp: new Date().toISOString(),
+              });
+            }
+            typingText.value = "";
+            isLoading.value = false;
+            fullText = "";
+            hasReceivedDelta = false;
+            nextTick(() => scrollToBottom(true));
+            return;
+          }
+
+          if (raw.startsWith("[ERROR]")) {
+            const errMsg = raw.substring(7).trim() || "\u670d\u52a1\u5668\u9519\u8bef";
+            throw new Error(errMsg);
+          }
+
+          // ---- 增量 token ----
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed.delta) {
+              if (!hasReceivedDelta) {
+                hasReceivedDelta = true;
+                listeningDone = true;
+                typingText.value = "";
+                if (typingTimer !== null) {
+                  clearTimeout(typingTimer);
+                  typingTimer = null;
+                }
+              }
+              fullText += parsed.delta;
+              typingText.value += parsed.delta;
+              scrollToBottom(false);
+            }
+          } catch {
+            // 非 JSON 行：raw 即内容，直接追加（后端发送的是逐字原始字符）
+            if (raw.length > 0) {
+              if (!hasReceivedDelta) {
+                hasReceivedDelta = true;
+                listeningDone = true;
+                typingText.value = "";
+                if (typingTimer !== null) {
+                  clearTimeout(typingTimer);
+                  typingTimer = null;
+                }
+              }
+              fullText += raw;
+              typingText.value += raw;
+              scrollToBottom(false);
+            }
+          }
         }
       }
-      fullText += delta;
-      typingText.value += delta;
-      scrollToBottom(false);
-    },
-    // onDone
-    () => {
-      listeningDone = true;
-      if (typingTimer !== null) {
-        clearTimeout(typingTimer);
-        typingTimer = null;
-      }
 
-      if (fullText.length > 0) {
-        const aiMsg: ChatMessage = {
-          id: Date.now(),
-          sessionId: currentSessionId.value!,
-          role: "ai",
-          content: fullText,
-          timestamp: new Date().toISOString(),
-        };
-        messages.value.push(aiMsg);
-      }
+      // \u6d41\u5728\u6ca1\u6709 [DONE]/[ERROR] \u7684\u60c5\u51b5\u4e0b\u5173\u95ed
+      throw new Error("\u8fde\u63a5\u610f\u5916\u4e2d\u65ad");
+    })
+    .catch((err) => {
+      clearTimeout(streamTimeout);
 
-      typingText.value = "";
-      isLoading.value = false;
-      hasReceivedDelta = false;
-      fullText = "";
-      nextTick(() => scrollToBottom(true));
-    },
-    // onError
-    (err: Error) => {
-      listeningDone = true;
-      if (typingTimer !== null) {
-        clearTimeout(typingTimer);
-        typingTimer = null;
-      }
-      typingText.value = "";
-      isLoading.value = false;
-      if (fullText.length === 0) {
-        ElMessage.error("流式请求失败，请稍后重试: " + err.message);
+      if (streamAborted) {
+        ElMessage.error("\u8bf7\u6c42\u8d85\u65f6\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
+      } else if (err.name === "AbortError") {
+        return;
       } else {
-        const partialMsg: ChatMessage = {
+        console.error("[Chat] \u6d41\u5f0f\u8bf7\u6c42\u5f02\u5e38:", err);
+      }
+
+      listeningDone = true;
+      if (typingTimer !== null) {
+        clearTimeout(typingTimer);
+        typingTimer = null;
+      }
+      typingText.value = "";
+      isLoading.value = false;
+
+      if (fullText.length > 0 && !streamAborted && err.name !== "AbortError") {
+        messages.value.push({
           id: Date.now(),
-          sessionId: currentSessionId.value!,
+          sessionId: currentSessionId.value,
           role: "ai",
           content: fullText,
           timestamp: new Date().toISOString(),
-        };
-        messages.value.push(partialMsg);
+        });
+      } else if (fullText.length === 0 && !streamAborted && err.name !== "AbortError") {
+        ElMessage.error("\u6d41\u5f0f\u8bf7\u6c42\u5931\u8d25: " + (err.message || "\u7f51\u7edc\u9519\u8bef"));
       }
-      hasReceivedDelta = false;
       fullText = "";
+      hasReceivedDelta = false;
       nextTick(() => scrollToBottom(true));
-    }
-  );
+    });
 
-  // 保底倾听定时器
+  // \u4fdd\u5e95\u503e\u542c\u5b9a\u65f6\u5668
   const elapsed = Date.now() - listeningStart;
   const remainingDelay = Math.max(0, listeningDelay - elapsed);
   if (!hasReceivedDelta) {

@@ -255,7 +255,7 @@ public class ChatController {
     }
 
     /**
-     * 流式发送消息并逐字返回 AI 回复（模拟流式，稳定可靠）
+     * 流式发送消息（模拟流式：同步获取完整回复后逐字推送）
      */
     @PostMapping("/send-stream")
     public SseEmitter sendMessageStream(@RequestBody Map<String, Object> body, HttpServletRequest request) {
@@ -305,12 +305,10 @@ public class ChatController {
         }
 
         // 构建 RAG 增强的 System Prompt
-        log.info("[Stream] 用户消息: \"{}\"", finalContent.length() > 50 ? finalContent.substring(0, 50) + "..." : finalContent);
         String systemPrompt = deepSeekService.getSystemPromptByStyle(finalStyleKey);
         try {
             List<String> knowledge = ragService.retrieve(finalContent, 3);
             if (knowledge != null && !knowledge.isEmpty()) {
-                log.info("[Stream] RAG 检索到 {} 条相关文档，正在注入 System Prompt", knowledge.size());
                 StringBuilder ragContext = new StringBuilder();
                 ragContext.append("\n\n【可参考的心理学知识】\n");
                 ragContext.append("以下是与用户问题相关的专业心理学知识，请你务必在回复中引用其中至少一条具体方法或技巧，并给出可操作的步骤。\n\n");
@@ -320,12 +318,9 @@ public class ChatController {
                     if (i < knowledge.size() - 1) ragContext.append("\n\n");
                 }
                 systemPrompt = systemPrompt + ragContext.toString();
-                log.info("[Stream] 增强后 System Prompt 总长度: {} 字符", systemPrompt.length());
-            } else {
-                log.warn("[Stream] RAG 检索结果为空");
             }
         } catch (Exception e) {
-            log.error("[Stream] RAG 检索异常: {} - {}", e.getClass().getSimpleName(), e.getMessage());
+            log.error("[Stream] RAG 检索异常", e);
         }
 
         // 构建对话历史
@@ -343,25 +338,25 @@ public class ChatController {
             ));
         }
 
-        SseEmitter emitter = new SseEmitter(60000L); // 60秒超时
+        SseEmitter emitter = new SseEmitter(60000L);
 
-        // 异步执行，避免阻塞主线程
+        // 异步线程：使用同步 chat 方法获取完整回复，然后逐字发送
         new Thread(() -> {
             try {
-                // 1. 调用同步接口获取完整回复（复用现有稳定的 chat 方法）
+                // 调用稳定可靠的同步方法
                 String fullReply = deepSeekService.chat(history);
 
-                // 2. 逐字发送给前端，模拟打字机效果（每字符间隔30ms）
+                // 逐字发送（打字机效果）
                 for (int i = 0; i < fullReply.length(); i++) {
                     String token = String.valueOf(fullReply.charAt(i));
                     emitter.send(SseEmitter.event().data(token));
-                    Thread.sleep(30); // 控制打字速度
+                    Thread.sleep(30);
                 }
 
-                // 3. 发送结束标记
+                // 发送结束标记
                 emitter.send(SseEmitter.event().data("[DONE]"));
 
-                // 4. 保存完整的 AI 回复到数据库
+                // 保存完整 AI 回复到数据库
                 ConversationMessage aiMsg = new ConversationMessage();
                 aiMsg.setSessionId(finalSessionId);
                 aiMsg.setUserId(finalUserId);
@@ -370,17 +365,16 @@ public class ChatController {
                 aiMsg.setCreateTime(LocalDateTime.now());
                 messageMapper.insert(aiMsg);
 
-                // 更新会话的消息计数
+                // 更新会话消息计数
                 ConversationSession sess = sessionMapper.selectById(finalSessionId);
                 if (sess != null) {
                     sess.setMessageCount(sess.getMessageCount() != null ? sess.getMessageCount() + 2 : 2);
                     sessionMapper.updateById(sess);
                 }
-                log.info("[Stream] AI 回复已保存，共 {} 字符", fullReply.length());
 
                 emitter.complete();
             } catch (Exception e) {
-                log.error("[Stream] 流式输出异常: {}", e.getMessage());
+                log.error("[Stream] 流式输出异常", e);
                 try {
                     emitter.send(SseEmitter.event().data("[ERROR] " + e.getMessage()));
                 } catch (Exception ignored) {}

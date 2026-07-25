@@ -73,7 +73,7 @@ mybatis-plus:
 deepseek:
   api-key: sk-56000b2b64144b63aeb464ccb6d4f8b7
   base-url: https://api.deepseek.com/v1
-  model: deepseek-chat
+  model: deepseek-v4-flash
   # 响应延迟（毫秒），AI 回复前模拟倾听思考
   response-delay-ms: 800
 

@@ -188,6 +188,7 @@ public class DeepSeekService {
 
         log.info("[DeepSeekStream] 开始流式调用, model={}", deepSeekProperties.getModel());
 
+        final StringBuilder lineBuffer = new StringBuilder();
         WebClient webClient = WebClient.builder()
                 .codecs(config -> config.defaultCodecs().maxInMemorySize(10 * 1024 * 1024))
                 .build();
@@ -200,44 +201,51 @@ public class DeepSeekService {
                 .retrieve()
                 .bodyToFlux(String.class)
                 .timeout(java.time.Duration.ofSeconds(120))
-                .doOnError(error -> {
-                    log.error("[DeepSeekStream] 流式调用异常: {} - {}", error.getClass().getSimpleName(), error.getMessage());
-                    onError.accept(error);
-                })
                 .subscribe(
-                        rawLine -> {
-                            if (rawLine == null || rawLine.isEmpty()) return;
-                            if (!rawLine.startsWith("data: ")) return;
+                        (chunk) -> {
+                            // accumulate chunks and split by newline to process each SSE event
+                            lineBuffer.append(chunk != null ? chunk : "");
+                            String buf = lineBuffer.toString();
+                            int newlineIdx;
+                            while ((newlineIdx = buf.indexOf('\n')) >= 0) {
+                                String line = buf.substring(0, newlineIdx).trim();
+                                buf = buf.substring(newlineIdx + 1);
+                                if (line.isEmpty()) continue;
+                                if (!line.startsWith("data: ")) continue;
 
-                            String jsonStr = rawLine.substring(6).trim();
+                                String jsonStr = line.substring(6).trim();
 
-                            if ("[DONE]".equals(jsonStr)) {
-                                log.info("[DeepSeekStream] 收到 [DONE]，流结束");
-                                onComplete.run();
-                                return;
-                            }
-
-                            try {
-                                JsonNode root = objectMapper.readTree(jsonStr);
-                                JsonNode choices = root.path("choices");
-                                if (!choices.isArray() || choices.isEmpty()) return;
-
-                                JsonNode delta = choices.get(0).path("delta");
-                                JsonNode contentNode = delta.path("content");
-                                if (!contentNode.isNull() && contentNode.isTextual()) {
-                                    String token = contentNode.asText();
-                                    if (!token.isEmpty()) {
-                                        onToken.accept(token);
-                                    }
+                                if ("[DONE]".equals(jsonStr)) {
+                                    log.info("[DeepSeekStream] 收到 [DONE]，流结束");
+                                    onComplete.run();
+                                    return;
                                 }
-                            } catch (Exception e) {
-                                log.warn("[DeepSeekStream] 解析 SSE 事件失败: {}", e.getMessage());
+
+                                try {
+                                    JsonNode root = objectMapper.readTree(jsonStr);
+                                    JsonNode choices = root.path("choices");
+                                    if (!choices.isArray() || choices.isEmpty()) continue;
+
+                                    JsonNode delta = choices.get(0).path("delta");
+                                    JsonNode contentNode = delta.path("content");
+                                    if (!contentNode.isNull() && contentNode.isTextual()) {
+                                        String token = contentNode.asText();
+                                        if (!token.isEmpty()) {
+                                            onToken.accept(token);
+                                        }
+                                    }
+                                } catch (Exception e) {
+                                    log.warn("[DeepSeekStream] 解析 SSE 事件失败: {}", e.getMessage());
+                                }
                             }
+                            lineBuffer.setLength(0);
+                            lineBuffer.append(buf); // save remaining incomplete line
                         },
                         error -> {
                             log.error("[DeepSeekStream] 流式订阅异常: {} - {}", error.getClass().getSimpleName(), error.getMessage());
                             onError.accept(error);
-                        }
+                        },
+                        () -> { /* Flux completed */ }
                 );
     }
 }
