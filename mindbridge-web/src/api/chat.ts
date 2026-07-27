@@ -1,4 +1,4 @@
-import request from "./index";
+﻿import request from "./index";
 import type { ApiResponse } from "./index";
 
 
@@ -96,9 +96,9 @@ export function sendMessageStream(
 }
 
 
-/* ===== 绫诲瀷瀹氫箟 ===== */
+/* ===== 类型定义 ===== */
 
-/** 浼氳瘽 */
+/** 会话 */
 export interface ChatSession {
   id: number;
   title: string;
@@ -107,7 +107,7 @@ export interface ChatSession {
   messageCount: number;
 }
 
-/** 娑堟伅 */
+/** 消息 */
 export interface ChatMessage {
   id: number;
   sessionId: number;
@@ -117,37 +117,40 @@ export interface ChatMessage {
   emotionTags?: string[];
 }
 
-/** 婊℃剰搴﹁瘎浠峰弬鏁?*/
+/** 满意度评价参数 */
 export interface SatisfactionParams {
   sessionId: number;
   rating: "helpful" | "neutral" | "unhelpful";
 }
 
-/* ===== API 鏂规硶 ===== */
+/* ===== API 方法 ===== */
 
 /**
- * 鑾峰彇褰撳墠鐢ㄦ埛鐨勬墍鏈変細璇濆垪琛? * GET /api/chat/sessions
+ * 获取当前用户的所有会话列表
+ * GET /api/chat/sessions
  */
 export function getSessions(): Promise<ApiResponse<ChatSession[]>> {
   return request.get("/api/chat/sessions").then((res) => res.data);
 }
 
 /**
- * 鏂板缓涓€涓枏瀵间細璇? * POST /api/chat/new-session
+ * 新建一个疏导会话
+ * POST /api/chat/new-session
  */
 export function newSession(): Promise<ApiResponse<ChatSession>> {
   return request.post("/api/chat/new-session").then((res) => res.data);
 }
 
 /**
- * 鑾峰彇鎸囧畾浼氳瘽鐨勬秷鎭垪琛? * GET /api/chat/messages/:sessionId
+ * 获取指定会话的消息列表
+ * GET /api/chat/messages/:sessionId
  */
 export function getMessages(sessionId: number): Promise<ApiResponse<ChatMessage[]>> {
   return request.get(`/api/chat/messages/${sessionId}`).then((res) => res.data);
 }
 
 /**
- * 鍙戦€佹秷鎭紙闈炴祦寮忥級
+ * 发送消息（非流式）
  * POST /api/chat/send
  */
 export function sendMessage(
@@ -160,23 +163,23 @@ export function sendMessage(
     .then((res) => res.data);
 }
 
-/**
- * 缁撴潫鎸囧畾浼氳瘽
- * POST /api/chat/end-session
-/** 绉嶅湀锛堣蒋鍒犻櫎锛夋寚瀹氫細璇? * PUT /api/chat/sessions/:sessionId/hide
+/** 种圈（软删除）指定会话
+ * PUT /api/chat/sessions/:sessionId/hide
  */
 export function deleteSession(sessionId: number): Promise<ApiResponse<void>> {
   return request.put(`/api/chat/sessions/${sessionId}/hide`).then((res) => res.data);
 }
 
-/** 钂嬮栨寚瀹氫細璇? * POST /api/chat/end-session
+/** 结束指定会话
+ * POST /api/chat/end-session
  */
 export function endSession(sessionId: number): Promise<ApiResponse<void>> {
   return request.post("/api/chat/end-session", { sessionId }).then((res) => res.data);
 }
 
 /**
- * 鎻愪氦婊℃剰搴﹁瘎浠? * POST /api/chat/satisfaction
+ * 提交满意度评价
+ * POST /api/chat/satisfaction
  */
 export function submitSatisfaction(
   params: SatisfactionParams

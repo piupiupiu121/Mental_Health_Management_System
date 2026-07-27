@@ -15,7 +15,7 @@ const router = createRouter({
       { path: "assessment/:scaleType", name: "AssessmentQuestion", component: () => import("@/views/user/AssessmentQuestionView.vue"), meta: { title: "测评答题 - MindBridge" } },
       { path: "assessment/result/:id", name: "AssessmentResult", component: () => import("@/views/user/AssessmentResultView.vue"), meta: { title: "测评结果 - MindBridge" } },
       { path: "assessment/history/:scaleType", name: "AssessmentHistory", component: () => import("@/views/user/AssessmentHistoryView.vue"), meta: { title: "测评历史 - MindBridge" } },
-      { path: "trends", name: "UserTrends", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "历史趋势 - MindBridge" } },
+      { path: "trends", name: "UserTrends", component: () => import("@/views/user/TrendsView.vue"), meta: { title: "历史趋势 - MindBridge" } },
       { path: "profile", name: "UserProfile", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "个人中心 - MindBridge" } },
       { path: "change-password", name: "UserChangePassword", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "修改密码 - MindBridge" } },
       { path: "", redirect: "home" },

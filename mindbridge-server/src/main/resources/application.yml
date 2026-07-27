@@ -1,4 +1,4 @@
-﻿server:
+server:
   port: 8081
   servlet:
     encoding:
@@ -9,18 +9,20 @@
 spring:
   application:
     name: mindbridge-server
+  main:
+    allow-bean-definition-overriding: true
 
   messages:
     encoding: UTF-8
 
-  # 数据源配置
+  # ?
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/psy_guidance?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
     username: root
     password: 15993194998
 
-  # Redis 配置
+  # Redis 
   data:
     redis:
       host: localhost
@@ -33,7 +35,7 @@ spring:
           max-idle: 8
           min-idle: 0
 
-  # 邮件配置（QQ邮箱 SMTP）
+  # Q SMTP?
   mail:
     host: smtp.qq.com
     port: 465
@@ -51,12 +53,12 @@ spring:
             class: javax.net.ssl.SSLSocketFactory
             port: 465
 
-# JWT 配置
+# JWT 
 jwt:
   secret: MindBridge2024SecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLong
-  expiration: 86400000  # 24小时（毫秒）
+  expiration: 86400000  # 24
 
-# MyBatis-Plus 配置
+# MyBatis-Plus 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
@@ -69,25 +71,27 @@ mybatis-plus:
       logic-not-delete-value: 0
   mapper-locations: classpath:mapper/*.xml
 
-# DeepSeek AI 配置
+# DeepSeek AI 
 deepseek:
   api-key: sk-56000b2b64144b63aeb464ccb6d4f8b7
   base-url: https://api.deepseek.com/v1
   model: deepseek-v4-flash
-  # 响应延迟（毫秒），AI 回复前模拟倾听思考
+  # I ?
   response-delay-ms: 800
 
-# RAG 知识库配置
+# RAG ?
 rag:
   embedding-url: http://localhost:5000
   chroma-url: http://localhost:8000
   chroma-collection: psy_knowledge
   top-k: 3
 
-# 日志编码配置
+# 
 logging:
   charset:
     console: UTF-8
     file: UTF-8
   file:
     encoding: UTF-8
+
+
