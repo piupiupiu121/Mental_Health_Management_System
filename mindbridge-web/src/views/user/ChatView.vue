@@ -13,10 +13,12 @@ import {
   Delete,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import { useRoute } from "vue-router";
 import * as chatApi from "@/api/chat";
 import type { ChatSession, ChatMessage } from "@/api/chat";
 
 const userStore = useUserStore();
+const route = useRoute();
 
 /* ===== 响应式状态 ===== */
 
@@ -532,8 +534,23 @@ async function initPage() {
     const res = await chatApi.getSessions();
     if (res.code === 200 && res.data) {
       sessions.value = res.data;
+
+      // 如果 URL 中有 sessionId 参数，尝试跳转到指定的会话
+      const targetSessionId = route.query.sessionId;
+      if (targetSessionId) {
+        const sessionId = Number(targetSessionId);
+        if (Number.isFinite(sessionId) && sessionId > 0) {
+          const found = sessions.value.find((s) => s.id === sessionId);
+          if (found) {
+            // 延迟一帧以确保 DOM 就绪后加载消息
+            await nextTick();
+            await switchSession(sessionId);
+          } else {
+            ElMessage.warning("该会话已不存在或已被删除");
+          }
+        }
+      }
     }
-    // currentSessionId 保持为 null，页面停留在空白欢迎界面
   } catch {
     // 获取列表失败时保留空状态（显示欢迎引导语）
   } finally {

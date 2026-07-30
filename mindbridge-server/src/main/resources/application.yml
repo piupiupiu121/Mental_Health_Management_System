@@ -9,6 +9,11 @@ server:
 spring:
   application:
     name: mindbridge-server
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 10MB
+
   main:
     allow-bean-definition-overriding: true
 

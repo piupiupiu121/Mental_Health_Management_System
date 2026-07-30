@@ -163,7 +163,7 @@ public class TrendService {
             List<ConversationSession> sessions = sessionMapper.selectList(
                     new LambdaQueryWrapper<ConversationSession>()
                             .eq(ConversationSession::getUserId, userId)
-                            .ge(ConversationSession::getCreateTime, sinceDate.atStartOfDay())
+                            .ge(ConversationSession::getStartTime, sinceDate.atStartOfDay())
                             .orderByDesc(ConversationSession::getCreateTime)
             );
             for (ConversationSession s : sessions) {
@@ -210,7 +210,7 @@ public class TrendService {
     /**
      * 获取统计数据
      */
-    public Map<String, Object> getStats(Long userId, int days) {
+    public Map<String, Object> getStats(Long userId, int days, String type) {
         LocalDate sinceDate = LocalDate.now().minusDays(days);
 
         long checkinCount = emotionCheckinMapper.selectCount(
@@ -223,10 +223,10 @@ public class TrendService {
                         .eq(PsychologicalAssessment::getUserId, userId)
                         .ge(PsychologicalAssessment::getCreateTime, sinceDate.atStartOfDay()));
 
-        long chatCount = sessionMapper.selectCount(
+        long sessionCount = sessionMapper.selectCount(
                 new LambdaQueryWrapper<ConversationSession>()
                         .eq(ConversationSession::getUserId, userId)
-                        .ge(ConversationSession::getCreateTime, sinceDate.atStartOfDay())
+                        .ge(ConversationSession::getStartTime, sinceDate.atStartOfDay())
                         .ne(ConversationSession::getStatus, "hidden"));
 
         // 计算平均情绪强度
@@ -242,9 +242,21 @@ public class TrendService {
                 .orElse(0.0);
 
         Map<String, Object> stats = new LinkedHashMap<>();
+        if (!"all".equals(type)) {
+            if ("emotion".equals(type)) {
+                assessmentCount = 0L;
+                sessionCount = 0L;
+            } else if ("assessment".equals(type)) {
+                checkinCount = 0L;
+                sessionCount = 0L;
+            } else if ("chat".equals(type)) {
+                checkinCount = 0L;
+                assessmentCount = 0L;
+            }
+        }
         stats.put("checkinCount", checkinCount);
         stats.put("assessmentCount", assessmentCount);
-        stats.put("chatCount", chatCount);
+        stats.put("sessionCount", sessionCount);
         stats.put("avgIntensity", Math.round(avgIntensity * 10.0) / 10.0);
         return stats;
     }
@@ -317,7 +329,7 @@ public class TrendService {
         List<ConversationSession> sessions = sessionMapper.selectList(
                 new LambdaQueryWrapper<ConversationSession>()
                         .eq(ConversationSession::getUserId, userId)
-                        .ge(ConversationSession::getCreateTime, sinceDate.atStartOfDay())
+                        .ge(ConversationSession::getStartTime, sinceDate.atStartOfDay())
                         .ne(ConversationSession::getStatus, "hidden")
                         .orderByAsc(ConversationSession::getCreateTime));
         Map<String, Integer> dateCount = new LinkedHashMap<>();

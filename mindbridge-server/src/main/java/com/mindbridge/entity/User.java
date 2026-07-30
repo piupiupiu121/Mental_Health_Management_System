@@ -26,10 +26,22 @@ public class User {
     private String phone;
 
     /** 邮箱 */
-    private String email;
+    \n                                                                                                                                                                                                                                                                                                                                                                                                                                                              private String avatar;\nprivate String email;
 
     /** 角色（默认 "user"） */
     private String role;
+
+    /** 昵称 */
+    private String nickname;
+
+    /** 状态：active / inactive */
+    private String status;
+
+    /** 最后登录时间 */
+    private LocalDateTime lastLoginTime;
+
+    /** 匿名模式 */
+    private Boolean anonymousMode;
 
     /** 创建时间 */
     @TableField(fill = FieldFill.INSERT)

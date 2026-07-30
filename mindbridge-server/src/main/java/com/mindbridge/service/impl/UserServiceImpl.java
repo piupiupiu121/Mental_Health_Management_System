@@ -5,6 +5,11 @@ import cn.hutool.captcha.LineCaptcha;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.UUID;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.mindbridge.dto.*;
 import com.mindbridge.entity.User;
@@ -22,6 +27,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
+import java.util.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import com.mindbridge.mapper.EmotionCheckinMapper;
+import com.mindbridge.mapper.PsychologicalAssessmentMapper;
+import com.mindbridge.mapper.ConversationSessionMapper;
+import com.mindbridge.mapper.ConversationMessageMapper;
+import com.mindbridge.entity.EmotionCheckin;
+import com.mindbridge.entity.PsychologicalAssessment;
+import com.mindbridge.entity.ConversationSession;
+import com.mindbridge.entity.ConversationMessage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 /**
  * 用户服务实现类
@@ -42,6 +59,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Autowired
     private JavaMailSender mailSender;
+
+    @Autowired
+    private EmotionCheckinMapper emotionCheckinMapper;
+
+    @Autowired
+    private PsychologicalAssessmentMapper assessmentMapper;
+
+    @Autowired
+    private ConversationSessionMapper sessionMapper;
+
+    @Autowired
+    private ConversationMessageMapper messageMapper;
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /** 验证码过期时间（分钟） */
     private static final long CAPTCHA_EXPIRE = 5;
@@ -192,4 +223,143 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new RuntimeException("验证码发送失败，请稍后重试");
         }
     }
+
+    // ===== 个人中心接口 =====
+
+    @Override
+    public User getUserProfile(Long userId) {
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        // 脱敏手机号：138****1234
+        if (user.getPhone() != null && user.getPhone().length() >= 7) {
+            String phone = user.getPhone();
+            user.setPhone(phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4));
+        }
+        user.setPassword(null);
+        return user;
+    }
+
+    @Override
+    public void updateProfile(Long userId, String nickname, String email) {
+        User user = new User();
+        user.setUserId(userId);
+        user.setNickname(nickname);
+        user.setEmail(email);
+        this.updateById(user);
+    }
+
+    @Override
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new RuntimeException("旧密码错误");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        this.updateById(user);
+    }
+
+    @Override
+    public Map<String, Object> getUserStats(Long userId) {
+        Map<String, Object> stats = new LinkedHashMap<>();
+        long chatCount = sessionMapper.selectCount(
+                new LambdaQueryWrapper<ConversationSession>()
+                        .eq(ConversationSession::getUserId, userId)
+                        .ne(ConversationSession::getStatus, "hidden"));
+        stats.put("chatCount", chatCount);
+        List<EmotionCheckin> checkins = emotionCheckinMapper.selectList(
+                new LambdaQueryWrapper<EmotionCheckin>()
+                        .eq(EmotionCheckin::getUserId, userId)
+                        .isNotNull(EmotionCheckin::getCheckinDate));
+        long checkinDays = checkins.stream()
+                .map(EmotionCheckin::getCheckinDate)
+                .filter(Objects::nonNull)
+                .distinct()
+                .count();
+        stats.put("checkinDays", checkinDays);
+        long assessmentCount = assessmentMapper.selectCount(
+                new LambdaQueryWrapper<PsychologicalAssessment>()
+                        .eq(PsychologicalAssessment::getUserId, userId));
+        stats.put("assessmentCount", assessmentCount);
+        return stats;
+    }
+
+    @Override
+    public Map<String, Object> exportUserData(Long userId) {
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("exportTime", LocalDate.now().format(DATE_FMT));
+        result.put("username", user.getUsername());
+        result.put("phone", user.getPhone());
+        result.put("email", user.getEmail());
+        result.put("registerTime", user.getCreateTime());
+        result.put("nickname", user.getNickname());
+
+        List<EmotionCheckin> checkins = emotionCheckinMapper.selectList(
+                new LambdaQueryWrapper<EmotionCheckin>()
+                        .eq(EmotionCheckin::getUserId, userId)
+                        .orderByDesc(EmotionCheckin::getCheckinDate));
+        result.put("checkinRecords", checkins);
+
+        List<PsychologicalAssessment> assessments = assessmentMapper.selectList(
+                new LambdaQueryWrapper<PsychologicalAssessment>()
+                        .eq(PsychologicalAssessment::getUserId, userId)
+                        .orderByDesc(PsychologicalAssessment::getCreateTime));
+        result.put("assessmentRecords", assessments);
+
+        List<ConversationSession> sessions = sessionMapper.selectList(
+                new LambdaQueryWrapper<ConversationSession>()
+                        .eq(ConversationSession::getUserId, userId)
+                        .ne(ConversationSession::getStatus, "hidden")
+                        .orderByDesc(ConversationSession::getCreateTime));
+        result.put("chatSessions", sessions);
+        return result;
+    }
+
+    
+
+    @Override
+    public String saveAvatar(Long userId, MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new RuntimeException("上传文件为空");
+        }
+        try {
+            String dirPath = "uploads/avatars/";
+            File dir = new File(dirPath);
+            if (!dir.exists()) dir.mkdirs();
+            String ext = "";
+            String origName = file.getOriginalFilename();
+            if (origName != null && origName.contains(".")) {
+                ext = origName.substring(origName.lastIndexOf("."));
+            }
+            String fileName = userId + "_" + UUID.randomUUID().toString().substring(0,8) + ext;
+            File dest = new File(dir, fileName);
+            try (FileOutputStream fos = new FileOutputStream(dest)) {
+                fos.write(file.getBytes());
+            }
+            String avatarUrl = "/uploads/avatars/" + fileName;
+            User user = new User();
+            user.setUserId(userId);
+            user.setAvatar(avatarUrl);
+            this.updateById(user);
+            return avatarUrl;
+        } catch (IOException e) {
+            throw new RuntimeException("头像上传失败: " + e.getMessage());
+        }
+    }
+@Override
+    public void deactivateAccount(Long userId) {
+        User user = new User();
+        user.setUserId(userId);
+        user.setStatus("inactive");
+        this.updateById(user);
+    }
+
 }

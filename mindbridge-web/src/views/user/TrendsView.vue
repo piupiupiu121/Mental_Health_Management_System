@@ -36,8 +36,8 @@ const dayOptions = [
 ];
 const typeOptions = [
   { value: "all", label: "全部", icon: Clock },
-  { value: "emotion", label: "情感打卡", icon: EditPen },
-  { value: "assessment", label: "情感打卡", icon: Document },
+  { value: "emotion", label: "情绪打卡", icon: EditPen },
+  { value: "assessment", label: "心理测评", icon: Document },
   { value: "chat", label: "AI 对话", icon: ChatDotRound },
 ] as const;
 
@@ -65,7 +65,7 @@ async function loadTimeline() {
 
 async function loadStats() {
   try {
-    const res = await fetchTrendStats(days.value);
+    const res = await fetchTrendStats(days.value, typeFilter.value);
     if (res.code === 200 && res.data) stats.value = res.data;
   } catch { /* ignore */ }
 }

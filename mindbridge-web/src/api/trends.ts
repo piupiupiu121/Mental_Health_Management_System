@@ -35,8 +35,8 @@ export interface TrendStats {
 }
 
 /** 获取统计概览 */
-export function fetchTrendStats(days: number): Promise<ApiResponse<TrendStats>> {
-  return request.get("/api/trends/stats", { params: { days } }).then((res) => res.data);
+export function fetchTrendStats(days: number, type: string = "all"): Promise<ApiResponse<TrendStats>> {
+  return request.get("/api/trends/stats", { params: { days, type } }).then((res) => res.data);
 }
 
 /** 获取情绪趋势 */

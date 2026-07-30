@@ -3,6 +3,8 @@ package com.mindbridge.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.mindbridge.dto.*;
 import com.mindbridge.entity.User;
+import java.util.Map;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户服务接口
@@ -33,4 +35,35 @@ public interface UserService extends IService<User> {
      * @param email 目标邮箱地址
      */
     void sendEmailCode(String email);
+    /**
+     * 获取用户个人资料
+     */
+    User getUserProfile(Long userId);
+
+    /**
+     * 更新用户昵称
+     */
+    void updateProfile(Long userId, String nickname);
+
+    /**
+     * 修改密码（验证旧密码后更新）
+     */
+    void changePassword(Long userId, String oldPassword, String newPassword);
+
+    /**
+     * 获取用户统计数据
+     */
+    Map<String, Object> getUserStats(Long userId);
+
+    /**
+     * 导出用户全部数据
+     */
+    Map<String, Object> exportUserData(Long userId);
+
+    /**
+     * 注销账号（软删除）
+     */
+    void deactivateAccount(Long userId);
+
+    String saveAvatar(Long userId, MultipartFile file);
 }

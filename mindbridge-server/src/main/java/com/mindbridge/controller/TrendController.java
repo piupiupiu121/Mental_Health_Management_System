@@ -57,15 +57,20 @@ public class TrendController {
     /**
      * GET /api/trends/stats?days=30
      * 获取统计数据（打卡/测评/对话次数 + 平均情绪强度）     */
-    @GetMapping("/stats")
-    public Result<Map<String, Object>> getStats(
-            @RequestParam(defaultValue = "30") int days,
-            HttpServletRequest request) {
-        Long userId = getCurrentUserId(request);
-        if (days < 1 || days > 365) {
-            return Result.error("days参数范围1-365");
+   @GetMapping("/stats")
+   public Result<Map<String, Object>> getStats(
+           @RequestParam(defaultValue = "30") int days,
+            @RequestParam(defaultValue = "all") String type,
+           HttpServletRequest request) {
+       Long userId = getCurrentUserId(request);
+       if (days < 1 || days > 365) {
+           return Result.error("days参数范围1-365");
+       }
+        if (!"all".equals(type) && !"emotion".equals(type)
+                && !"assessment".equals(type) && !"chat".equals(type)) {
+            return Result.error("无效的参数类型，可选值：all/emotion/assessment/chat");
         }
-        return Result.success(trendService.getStats(userId, days));
+        return Result.success(trendService.getStats(userId, days, type));
     }
 
     /**
