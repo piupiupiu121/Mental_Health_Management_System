@@ -26,7 +26,11 @@ public class User {
     private String phone;
 
     /** 邮箱 */
-    \n                                                                                                                                                                                                                                                                                                                                                                                                                                                              private String avatar;\nprivate String email;
+    /** 头像 */
+    private String avatar;
+
+    /** 邮箱 */
+    private String email;
 
     /** 角色（默认 "user"） */
     private String role;

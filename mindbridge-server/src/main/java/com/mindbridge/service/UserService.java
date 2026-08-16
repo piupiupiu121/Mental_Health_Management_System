@@ -41,9 +41,9 @@ public interface UserService extends IService<User> {
     User getUserProfile(Long userId);
 
     /**
-     * 更新用户昵称
+     * 更新用户昵称和邮箱
      */
-    void updateProfile(Long userId, String nickname);
+    void updateProfile(Long userId, String nickname, String email);
 
     /**
      * 修改密码（验证旧密码后更新）
