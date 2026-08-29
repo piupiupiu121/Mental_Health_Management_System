@@ -1,29 +1,33 @@
 # -*- coding: utf-8 -*-
 """
-MindBridge 宓屽叆鍚戦噺鏈嶅姟
+MindBridge 嵌入向量服务
 ==========================
-鎻愪緵涓や釜 HTTP 鎺ュ彛锛?  1. POST /embed    鈥斺€?灏嗘枃鏈浆涓哄悜閲?  2. POST /retrieve 鈥斺€?鍩轰簬鏌ヨ鍚戦噺妫€绱?Chroma 鐭ヨ瘑搴?
-杩愯椤哄簭锛氬厛鍚姩鏈湇鍔★紙榛樿 0.0.0.0:5000锛夛紝鍐嶆墽琛?import_to_chroma.py
+提供两个 HTTP 接口：
+  1. POST /embed    —— 将文本转为向量
+  2. POST /retrieve —— 基于查询向量检索 Chroma 知识库
+
+运行顺序：先启动本服务（默认 0.0.0.0:5000），再执行 import_to_chroma.py
 """
 
 import os
 
-# 离线模式：禁止 HuggingFace Hub 联网检查（避免代理导致的启动卡顿）
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
+# 使用国内 HuggingFace 镜像（兜底联网），模型已下载到本地 models 目录，离线可用
+os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 
 import logging
 from flask import Flask, request, jsonify
 from sentence_transformers import SentenceTransformer
 import requests
 
-# ============ 閰嶇疆鍖?============
-EMBED_MODEL_NAME = "BAAI/bge-small-zh-v1.5"   # 宓屽叆妯″瀷鍚嶇О
-SERVER_HOST = "0.0.0.0"                        # 鏈嶅姟鐩戝惉鍦板潃
-SERVER_PORT = 5000                             # 鏈嶅姟绔彛
-CHROMA_BASE_URL = "http://localhost:8000/api/v1"  # Chroma API 鍦板潃
-COLLECTION_NAME = "psy_knowledge"              # Chroma
-COLLECTION_UUID = None                         # 启动时由 ensure_collection 自动填充 闆嗗悎鍚嶇О
+# ============ 配置区 ============
+# 本地模型路径：models/bge-small-zh-v1.5（已从 hf-mirror.com 下载，无需联网）
+MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "bge-small-zh-v1.5")
+EMBED_MODEL_NAME = MODEL_DIR                    # 嵌入模型名称（本地路径）
+SERVER_HOST = "0.0.0.0"                        # 服务监听地址
+SERVER_PORT = 5000                             # 服务端口
+CHROMA_BASE_URL = "http://localhost:8000/api/v1"  # Chroma API 地址
+COLLECTION_NAME = "psy_knowledge"              # Chroma 集合名称
+COLLECTION_UUID = None                         # 启动时由 ensure_collection 自动填充
 # ================================
 
 logging.basicConfig(
@@ -32,13 +36,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger("embedding_server")
 
-# 鍔犺浇妯″瀷
-logger.info("姝ｅ湪鍔犺浇宓屽叆妯″瀷: %s ...", EMBED_MODEL_NAME)
+# 加载模型
+logger.info("正在加载嵌入模型: %s ...", EMBED_MODEL_NAME)
 try:
     model = SentenceTransformer(EMBED_MODEL_NAME)
-    logger.info("妯″瀷鍔犺浇鎴愬姛")
+    logger.info("模型加载成功")
 except Exception as e:
-    logger.error("妯″瀷鍔犺浇澶辫触: %s", e)
+    logger.error("模型加载失败: %s", e)
     raise
 
 app = Flask(__name__)
@@ -80,53 +84,54 @@ def ensure_collection():
         logger.error("连接 Chroma 失败: %s", e)
         return False
 if not ensure_collection():
-    logger.warning("鏃犳硶杩炴帴鍒?Chroma锛屾绱㈠姛鑳藉彲鑳戒笉鍙敤")
+    logger.warning("无法连接到 Chroma，检索功能可能不可用")
 
 
 @app.route("/embed", methods=["POST"])
 def embed_text():
     """
-    鎺ュ彛1锛氭枃鏈浆鍚戦噺
-    璇锋眰浣? { "text": "寰呰浆鎹㈢殑鏂囨湰" }
-    杩斿洖浣? { "embedding": [0.1, -0.2, ...] }
+    接口1：文本转向量
+    请求体: { "text": "待转换的文本" }
+    返回体: { "embedding": [0.1, -0.2, ...] }
     """
     data = request.get_json(force=True)
     if not data or "text" not in data:
-        return jsonify({"error": "璇锋眰浣撳繀椤诲寘鍚?'text' 瀛楁"}), 400
+        return jsonify({"error": "请求体必须包含 'text' 字段"}), 400
 
     text = data["text"]
     if not isinstance(text, str) or not text.strip():
-        return jsonify({"error": "'text' 瀛楁涓嶈兘涓虹┖"}), 400
+        return jsonify({"error": "'text' 字段不能为空"}), 400
 
     try:
         embedding = model.encode(text).tolist()
         return jsonify({"embedding": embedding})
     except Exception as e:
-        logger.error("鐢熸垚鍚戦噺澶辫触: %s", e)
-        return jsonify({"error": f"鍚戦噺鐢熸垚澶辫触: {str(e)}"}), 500
+        logger.error("生成向量失败: %s", e)
+        return jsonify({"error": f"向量生成失败: {str(e)}"}), 500
 
 
 @app.route("/retrieve", methods=["POST"])
 def retrieve_knowledge():
     """
-    鎺ュ彛2锛氭煡璇?Chroma 鐭ヨ瘑搴?    璇锋眰浣? { "query": "鏌ヨ鏂囨湰", "top_k": 3 }
-    杩斿洖浣? { "documents": [...], "metadatas": [...] }
+    接口2：查询 Chroma 知识库
+    请求体: { "query": "查询文本", "top_k": 3 }
+    返回体: { "documents": [...], "metadatas": [...] }
     """
     data = request.get_json(force=True)
     if not data or "query" not in data:
-        return jsonify({"error": "璇锋眰浣撳繀椤诲寘鍚?'query' 瀛楁"}), 400
+        return jsonify({"error": "请求体必须包含 'query' 字段"}), 400
 
     query = data["query"]
     top_k = data.get("top_k", 3)
 
     if not isinstance(query, str) or not query.strip():
-        return jsonify({"error": "'query' 瀛楁涓嶈兘涓虹┖"}), 400
+        return jsonify({"error": "'query' 字段不能为空"}), 400
 
     try:
-        # 鐢熸垚鏌ヨ鍚戦噺
+        # 生成查询向量
         query_embedding = model.encode(query).tolist()
 
-        # 璋冪敤 Chroma 鏌ヨ鎺ュ彛
+        # 调用 Chroma 查询接口
         payload = {
             "query_embeddings": [query_embedding],
             "n_results": top_k,
@@ -140,14 +145,15 @@ def retrieve_knowledge():
             json=payload
         )
         if resp.status_code != 200:
-            logger.error("Chroma 鏌ヨ澶辫触: %s", resp.text)
-            return jsonify({"error": f"Chroma 鏌ヨ澶辫触: {resp.text}"}), 500
+            logger.error("Chroma 查询失败: %s", resp.text)
+            return jsonify({"error": f"Chroma 查询失败: {resp.text}"}), 500
 
         results = resp.json()
         documents = results.get("documents", [[]])[0]
         raw_metadatas = results.get("metadatas", [[]])[0]
 
-        # 绮剧畝鍏冩暟鎹?        metadatas = []
+        # 精简元数据
+        metadatas = []
         for meta in raw_metadatas:
             metadatas.append({
                 "title": meta.get("title", ""),
@@ -157,13 +163,13 @@ def retrieve_knowledge():
         return jsonify({"documents": documents, "metadatas": metadatas})
 
     except Exception as e:
-        logger.error("妫€绱㈠け璐? %s", e)
-        return jsonify({"error": f"妫€绱㈠け璐? {str(e)}"}), 500
+        logger.error("检索失败: %s", e)
+        return jsonify({"error": f"检索失败: {str(e)}"}), 500
 
 
 if __name__ == "__main__":
     logger.info(
-        "鍚姩 Embedding Server 浜?%s:%s锛屾ā鍨? %s",
+        "启动 Embedding Server 于 %s:%s，模型: %s",
         SERVER_HOST, SERVER_PORT, EMBED_MODEL_NAME,
     )
     app.run(host=SERVER_HOST, port=SERVER_PORT, debug=False)

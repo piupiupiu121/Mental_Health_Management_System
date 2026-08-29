@@ -1,0 +1,79 @@
+package com.mindbridge.controller;
+
+import com.mindbridge.service.AlertService;
+import com.mindbridge.util.JwtUtil;
+import com.mindbridge.vo.AlertSessionVO;
+import com.mindbridge.vo.AlertStatsVO;
+import com.mindbridge.vo.AlertVO;
+import com.mindbridge.vo.Result;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * 预警记录控制器（疏导师端「预警工作台」/「脱敏会话查看」）
+ */
+@RestController
+@RequestMapping("/api/alert")
+public class AlertController {
+
+    @Autowired
+    private AlertService alertService;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    /**
+     * 从请求头中提取当前登录用户 ID
+     */
+    private Long getCurrentUserId(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
+            return jwtUtil.getUserIdFromToken(bearerToken.substring(7));
+        }
+        throw new RuntimeException("未登录");
+    }
+
+    /**
+     * GET /api/alert/list?status=&riskLevel=&keyword=
+     * 预警列表（脱敏），按风险等级排序
+     */
+    @GetMapping("/list")
+    public Result<List<AlertVO>> list(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String riskLevel,
+            @RequestParam(required = false) String keyword) {
+        return Result.success(alertService.listAlerts(status, riskLevel, keyword));
+    }
+
+    /**
+     * GET /api/alert/stats
+     * 预警工作台统计卡片
+     */
+    @GetMapping("/stats")
+    public Result<AlertStatsVO> stats() {
+        return Result.success(alertService.getStats());
+    }
+
+    /**
+     * GET /api/alert/{id}/session
+     * 脱敏会话详情（预警信息 + 关联会话消息时间线）
+     */
+    @GetMapping("/{id}/session")
+    public Result<AlertSessionVO> sessionDetail(@PathVariable Long id) {
+        return Result.success(alertService.getSessionDetail(id));
+    }
+
+    /**
+     * POST /api/alert/{id}/claim
+     * 接警：认领预警到当前疏导师名下
+     */
+    @PostMapping("/{id}/claim")
+    public Result<AlertVO> claim(@PathVariable Long id, HttpServletRequest request) {
+        Long counselorId = getCurrentUserId(request);
+        return Result.success(alertService.claimAlert(id, counselorId));
+    }
+}

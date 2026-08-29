@@ -43,7 +43,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             // 创建认证对象并设置到 SecurityContext
             UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(username, null, Collections.singletonList(() -> "ROLE_" + role));
+                    new UsernamePasswordAuthenticationToken(username, null, Collections.singletonList(() -> "ROLE_" + role.toUpperCase(java.util.Locale.ROOT)));
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
 

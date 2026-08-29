@@ -44,6 +44,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // 放行登录注册等公开接口
                 .requestMatchers(PERMIT_ALL_PATHS).permitAll()
+                // 预警模块：仅心理疏导师 / 数据管理员可访问（RBAC）
+                .requestMatchers("/api/alert/**").hasAnyRole("COUNSELOR", "ADMIN")
                 // 其余接口需要认证
                 .anyRequest().authenticated()
             )

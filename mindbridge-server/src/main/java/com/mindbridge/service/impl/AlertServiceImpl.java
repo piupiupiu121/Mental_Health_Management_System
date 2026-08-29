@@ -1,0 +1,238 @@
+package com.mindbridge.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.mindbridge.entity.AlertRecord;
+import com.mindbridge.entity.ConversationMessage;
+import com.mindbridge.entity.ConversationSession;
+import com.mindbridge.entity.User;
+import com.mindbridge.mapper.AlertRecordMapper;
+import com.mindbridge.mapper.ConversationMessageMapper;
+import com.mindbridge.mapper.ConversationSessionMapper;
+import com.mindbridge.mapper.UserMapper;
+import com.mindbridge.service.AlertService;
+import com.mindbridge.util.AESUtil;
+import com.mindbridge.vo.AlertMessageVO;
+import com.mindbridge.vo.AlertSessionVO;
+import com.mindbridge.vo.AlertStatsVO;
+import com.mindbridge.vo.AlertVO;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * 预警记录服务实现
+ */
+@Slf4j
+@Service
+public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord> implements AlertService {
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private ConversationSessionMapper conversationSessionMapper;
+
+    @Autowired
+    private ConversationMessageMapper conversationMessageMapper;
+
+    /** 来访者编号匹配：U + 数字，如 U000123 */
+    private static final Pattern USER_CODE_PATTERN = Pattern.compile("^U(\\d+)$", Pattern.CASE_INSENSITIVE);
+
+    /** 风险等级排序权重 */
+    private static final Map<String, Integer> RISK_WEIGHT = Map.of(
+            "high", 0,
+            "medium", 1,
+            "low", 2
+    );
+
+    @Override
+    public List<AlertVO> listAlerts(String status, String riskLevel, String keyword) {
+        LambdaQueryWrapper<AlertRecord> wrapper = new LambdaQueryWrapper<>();
+        if (status != null && !status.isBlank()) {
+            wrapper.eq(AlertRecord::getStatus, status);
+        }
+        if (riskLevel != null && !riskLevel.isBlank()) {
+            wrapper.eq(AlertRecord::getRiskLevel, riskLevel);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            Matcher matcher = USER_CODE_PATTERN.matcher(kw);
+            if (matcher.matches()) {
+                // 按来访者编号筛选 -> 转成 userId 精确匹配
+                wrapper.eq(AlertRecord::getUserId, Long.parseLong(matcher.group(1)));
+            } else {
+                // 按触发内容摘要模糊匹配
+                wrapper.like(AlertRecord::getTriggerContent, kw);
+            }
+        }
+        wrapper.orderByDesc(AlertRecord::getCreateTime);
+
+        List<AlertRecord> records = this.list(wrapper);
+
+        // 批量查询接警疏导师姓名
+        Set<Long> counselorIds = records.stream()
+                .map(AlertRecord::getAssignedCounselorId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> counselorNameMap = new HashMap<>();
+        if (!counselorIds.isEmpty()) {
+            counselorNameMap = userMapper.selectBatchIds(counselorIds).stream()
+                    .collect(Collectors.toMap(User::getUserId, this::displayName, (a, b) -> a));
+        }
+
+        Map<Long, String> finalCounselorNameMap = counselorNameMap;
+        List<AlertVO> result = records.stream().map(r -> toVO(r, finalCounselorNameMap)).collect(Collectors.toList());
+
+        // 按风险等级 high > medium > low 排序，同级按创建时间倒序（新预警在前）
+        result.sort(Comparator
+                .comparingInt((AlertVO vo) -> RISK_WEIGHT.getOrDefault(vo.getRiskLevel(), 9))
+                .thenComparing(AlertVO::getCreateTime, Comparator.reverseOrder()));
+        return result;
+    }
+
+    @Override
+    public AlertStatsVO getStats() {
+        List<AlertRecord> all = this.list();
+        LocalDate today = LocalDate.now();
+        LocalDateTime dayStart = today.atStartOfDay();
+        LocalDateTime dayEnd = today.atTime(LocalTime.MAX);
+
+        AlertStatsVO stats = new AlertStatsVO();
+        stats.setPending(all.stream().filter(r -> "pending".equals(r.getStatus())).count());
+        stats.setProcessing(all.stream().filter(r -> "processing".equals(r.getStatus())).count());
+        stats.setClosed(all.stream().filter(r -> "closed".equals(r.getStatus())).count());
+        stats.setHighRisk(all.stream().filter(r -> "high".equals(r.getRiskLevel())
+                && ("pending".equals(r.getStatus()) || "processing".equals(r.getStatus()))).count());
+        stats.setTodayNew(all.stream().filter(r -> r.getCreateTime() != null
+                && !r.getCreateTime().isBefore(dayStart)
+                && !r.getCreateTime().isAfter(dayEnd)).count());
+        return stats;
+    }
+
+    @Override
+    public AlertVO claimAlert(Long alertId, Long counselorId) {
+        AlertRecord record = this.getById(alertId);
+        if (record == null) {
+            throw new RuntimeException("预警记录不存在");
+        }
+        if ("closed".equals(record.getStatus()) || "ignored".equals(record.getStatus())) {
+            throw new RuntimeException("该预警已结案或已忽略，无法接警");
+        }
+        record.setStatus("processing");
+        record.setAssignedCounselorId(counselorId);
+        record.setHandledAt(LocalDateTime.now());
+        this.updateById(record);
+
+        User counselor = userMapper.selectById(counselorId);
+        Map<Long, String> nameMap = counselor != null
+                ? Map.of(counselorId, displayName(counselor))
+                : Collections.emptyMap();
+        log.info("疏导师接警: alertId={}, counselorId={}", alertId, counselorId);
+        return toVO(record, nameMap);
+    }
+
+    @Override
+    public AlertSessionVO getSessionDetail(Long alertId) {
+        AlertRecord record = this.getById(alertId);
+        if (record == null) {
+            throw new RuntimeException("预警记录不存在");
+        }
+
+        AlertSessionVO vo = new AlertSessionVO();
+        vo.setAlertId(record.getId());
+        vo.setUserCode(maskUserCode(record.getUserId()));
+        vo.setRiskLevel(record.getRiskLevel());
+        vo.setStatus(record.getStatus());
+        vo.setTriggerContent(record.getTriggerContent());
+        vo.setRiskKeywords(record.getRiskKeywords());
+        vo.setJudgeBasis(record.getJudgeBasis());
+        vo.setCreateTime(record.getCreateTime());
+
+        // 接警人姓名
+        if (record.getAssignedCounselorId() != null) {
+            User counselor = userMapper.selectById(record.getAssignedCounselorId());
+            if (counselor != null) {
+                vo.setCounselorName(displayName(counselor));
+            }
+        }
+
+        // 关联会话与消息（脱敏：仅展示来访者编号，内容解密）
+        if (record.getSessionId() != null) {
+            ConversationSession session = conversationSessionMapper.selectById(record.getSessionId());
+            if (session != null) {
+                vo.setSessionId(session.getId());
+                vo.setSessionTitle(session.getSessionTitle());
+                vo.setSessionStartTime(session.getStartTime());
+            }
+
+            LambdaQueryWrapper<ConversationMessage> msgWrapper = new LambdaQueryWrapper<>();
+            msgWrapper.eq(ConversationMessage::getSessionId, record.getSessionId())
+                    .orderByAsc(ConversationMessage::getCreateTime)
+                    .last("LIMIT 50");
+            List<ConversationMessage> messages = conversationMessageMapper.selectList(msgWrapper);
+            List<AlertMessageVO> msgVOs = messages.stream().map(m -> {
+                AlertMessageVO mv = new AlertMessageVO();
+                mv.setId(m.getId());
+                mv.setRole(m.getRole());
+                mv.setContent(AESUtil.decrypt(m.getContent()));
+                mv.setIsAlertTrigger(Boolean.TRUE.equals(m.getIsAlertTrigger()));
+                mv.setCreateTime(m.getCreateTime());
+                return mv;
+            }).collect(Collectors.toList());
+            vo.setMessages(msgVOs);
+        } else {
+            vo.setMessages(Collections.emptyList());
+        }
+        return vo;
+    }
+
+    /**
+     * 组装脱敏列表项 VO
+     */
+    private AlertVO toVO(AlertRecord r, Map<Long, String> counselorNameMap) {
+        AlertVO vo = new AlertVO();
+        vo.setId(r.getId());
+        vo.setUserCode(maskUserCode(r.getUserId()));
+        vo.setRiskLevel(r.getRiskLevel());
+        vo.setStatus(r.getStatus());
+        vo.setTriggerContent(r.getTriggerContent());
+        vo.setRiskKeywords(r.getRiskKeywords());
+        vo.setJudgeBasis(r.getJudgeBasis());
+        vo.setCreateTime(r.getCreateTime());
+        vo.setHandledAt(r.getHandledAt());
+        if (r.getAssignedCounselorId() != null) {
+            vo.setCounselorName(counselorNameMap.get(r.getAssignedCounselorId()));
+        }
+        return vo;
+    }
+
+    /**
+     * 脱敏：仅展示来访者编号（如 U000123），不暴露真实姓名/手机号
+     */
+    private String maskUserCode(Long userId) {
+        if (userId == null) {
+            return "U------";
+        }
+        return "U" + String.format("%06d", userId);
+    }
+
+    /**
+     * 优先展示昵称，其次用户名
+     */
+    private String displayName(User user) {
+        if (user.getNickname() != null && !user.getNickname().isBlank()) {
+            return user.getNickname();
+        }
+        return user.getUsername();
+    }
+}

@@ -1,0 +1,41 @@
+package com.mindbridge.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.mindbridge.entity.AlertRecord;
+import com.mindbridge.vo.AlertSessionVO;
+import com.mindbridge.vo.AlertStatsVO;
+import com.mindbridge.vo.AlertVO;
+
+import java.util.List;
+
+/**
+ * 预警记录服务接口
+ */
+public interface AlertService extends IService<AlertRecord> {
+
+    /**
+     * 查询预警列表（脱敏），按风险等级 + 创建时间排序
+     * @param status    状态筛选（可为空）
+     * @param riskLevel 风险等级筛选（可为空）
+     * @param keyword   关键词筛选：来访者编号 / 触发内容（可为空）
+     */
+    List<AlertVO> listAlerts(String status, String riskLevel, String keyword);
+
+    /**
+     * 查询预警工作台统计卡片
+     */
+    AlertStatsVO getStats();
+
+    /**
+     * 接警：将待处理预警认领到当前疏导师名下，状态变为 processing
+     * @param alertId     预警ID
+     * @param counselorId 当前疏导师用户ID
+     */
+    AlertVO claimAlert(Long alertId, Long counselorId);
+
+    /**
+     * 查询脱敏会话详情（预警信息 + 关联会话消息时间线，内容已解密）
+     * @param alertId 预警ID
+     */
+    AlertSessionVO getSessionDetail(Long alertId);
+}

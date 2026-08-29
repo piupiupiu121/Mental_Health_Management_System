@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import HomeView from "@/views/home/HomeView.vue";
+import { useUserStore } from "@/stores/user";
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -7,7 +9,8 @@ const router = createRouter({
     { path: "/login", name: "Login", component: () => import("@/views/login/LoginPage.vue"), meta: { title: "登录 - MindBridge" } },
     { path: "/register", name: "Register", component: () => import("@/views/register/RegisterPage.vue"), meta: { title: "注册 - MindBridge" } },
     { path: "/home", name: "Home", component: HomeView, meta: { title: "MindBridge 心灵桥梁" } },
-    { path: "/user", component: () => import("@/views/layout/MainLayout.vue"), meta: { requiresAuth: true }, children: [
+    // ===== 来访者端 =====
+    { path: "/user", component: () => import("@/views/layout/MainLayout.vue"), meta: { requiresAuth: true, role: "user" }, children: [
       { path: "home", name: "UserHome", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "首页 - MindBridge" } },
       { path: "chat", name: "UserChat", component: () => import("@/views/user/ChatView.vue"), meta: { title: "AI 对话疏导 - MindBridge" } },
       { path: "checkin", name: "UserCheckin", component: () => import("@/views/user/CheckinView.vue"), meta: { title: "情绪打卡 - MindBridge" } },
@@ -20,14 +23,58 @@ const router = createRouter({
       { path: "change-password", name: "UserChangePassword", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "修改密码 - MindBridge" } },
       { path: "", redirect: "home" },
     ]},
+    // ===== 心理疏导师端 =====
+    { path: "/counselor", component: () => import("@/views/counselor/CounselorLayout.vue"), meta: { requiresAuth: true, role: "counselor" }, children: [
+      { path: "home", name: "CounselorHome", component: () => import("@/views/counselor/AlertWorkbench.vue"), meta: { title: "预警工作台 - MindBridge" } },
+      { path: "session/:id", name: "CounselorSession", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
+      { path: "session", name: "CounselorSessionList", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
+      { path: "", redirect: "home" },
+    ]},
   ],
 });
+
 const DEFAULT_TITLE = "MindBridge 心灵桥梁";
+
+/** 根据角色返回其对应端首页 */
+function roleHome(role: string): string {
+  if (role === "counselor") return "/counselor/home";
+  if (role === "admin") return "/admin";
+  return "/user/home";
+}
+
 router.beforeEach((to, _from, next) => {
+  const userStore = useUserStore();
+  userStore.restoreFromLocal();
+
+  const token = userStore.token;
+  const role = userStore.role;
+
+  // 需要登录的页面
+  if (to.meta.requiresAuth) {
+    if (!token) {
+      next({ path: "/login", query: { redirect: to.fullPath } });
+      return;
+    }
+    // 角色守卫：来访者端仅 user 可进，疏导师端仅 counselor 可进
+    const requiredRole = to.meta.role as string | undefined;
+    if (requiredRole && role !== requiredRole) {
+      next(roleHome(role || "user"));
+      return;
+    }
+  }
+
+  // 已登录用户访问登录页时，直接跳转到自己对应的端
+  if (to.path === "/login" && token) {
+    next(roleHome(role || "user"));
+    return;
+  }
+
   document.title = to.meta?.title ? (to.meta.title as string) : DEFAULT_TITLE;
   next();
 });
+
 router.afterEach((to) => {
   document.title = to.meta?.title ? (to.meta.title as string) : DEFAULT_TITLE;
 });
+
 export default router;

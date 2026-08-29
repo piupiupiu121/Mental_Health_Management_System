@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -85,8 +85,10 @@ async function handleLogin() {
 
     ElMessage.success("登录成功！");
 
-    // 根据角色跳转
-    if (res.data.role === "admin") {
+    // 根据角色跳转到对应端
+    if (res.data.role === "counselor") {
+      router.push("/counselor/home");
+    } else if (res.data.role === "admin") {
       router.push("/admin");
     } else {
       router.push("/user/home");
