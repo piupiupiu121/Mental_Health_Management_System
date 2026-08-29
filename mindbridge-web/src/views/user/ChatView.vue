@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -300,15 +300,26 @@ async function handleSend() {
   let streamAborted = false;
 
   const token = localStorage.getItem("token");
-  const BASE_URL = "http://localhost:8081";
+  // 走 Vite 代理（/api -> 后端），与 api/index.ts 保持一致；也可用环境变量 VITE_API_BASE_URL 覆盖
+  const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "";
   const abortController = new AbortController();
 
-  // 300 秒超时保护，防止连接挂死
+  // 120 秒超时保护：超时后主动中断连接并提示用户
+  const STREAM_TIMEOUT_MS = 120_000;
   const streamTimeout = setTimeout(() => {
     streamAborted = true;
     abortController.abort();
-    console.error("[Chat] 流式请求超时 300s");
-  }, 300_000);
+    console.error("[Chat] 流式请求超时 120s");
+  }, STREAM_TIMEOUT_MS);
+
+  /** 统一结束加载状态 */
+  const finishLoading = () => {
+    isLoading.value = false;
+    if (typingTimer !== null) {
+      clearTimeout(typingTimer);
+      typingTimer = null;
+    }
+  };
 
   fetch(BASE_URL + "/api/chat/send-stream", {
     method: "POST",
@@ -331,116 +342,128 @@ async function handleSend() {
         throw new Error("HTTP " + response.status + ": " + errText);
       }
 
+      if (!response.body) {
+        throw new Error("无法读取响应流，请重试");
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      try {
+        while (true) {
+          if (streamAborted) break;
 
-        buffer += decoder.decode(value, { stream: true });
+          const { done, value } = await reader.read();
+          if (done) break;
 
-        // 按换行分割 SSE 事件
-        const parts = buffer.split("\n");
-        buffer = parts.pop() || "";
+          buffer += decoder.decode(value, { stream: true });
 
-        for (const line of parts) {
-          const trimmed = line.trim();
-          if (!trimmed) continue;
+          // 按换行分割 SSE 事件
+          const parts = buffer.split("\n");
+          buffer = parts.pop() || "";
 
-          const dataPrefix = "data:";
-          if (!trimmed.startsWith(dataPrefix)) continue;
-          let raw = trimmed.substring(dataPrefix.length).trim();
+          for (const line of parts) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
 
-          // ---- 命令事件 ----
-          if (raw === "[DONE]") {
-            listeningDone = true;
-            if (typingTimer !== null) {
-              clearTimeout(typingTimer);
-              typingTimer = null;
-            }
-            if (fullText.length > 0) {
-              messages.value.push({
-                id: Date.now(),
-                sessionId: currentSessionId.value,
-                role: "ai",
-                content: fullText,
-                timestamp: new Date().toISOString(),
-              });
-            }
-            typingText.value = "";
-            isLoading.value = false;
-            fullText = "";
-            hasReceivedDelta = false;
-            nextTick(() => scrollToBottom(true));
-            return;
-          }
+            const dataPrefix = "data:";
+            if (!trimmed.startsWith(dataPrefix)) continue;
+            let raw = trimmed.substring(dataPrefix.length).trim();
 
-          if (raw.startsWith("[ERROR]")) {
-            const errMsg = raw.substring(7).trim() || "\u670d\u52a1\u5668\u9519\u8bef";
-            throw new Error(errMsg);
-          }
-
-          // ---- 增量 token ----
-          try {
-            const parsed = JSON.parse(raw);
-            if (parsed.delta) {
-              if (!hasReceivedDelta) {
-                hasReceivedDelta = true;
-                listeningDone = true;
-                typingText.value = "";
-                if (typingTimer !== null) {
-                  clearTimeout(typingTimer);
-                  typingTimer = null;
-                }
+            // ---- 命令事件 ----
+            if (raw === "[DONE]") {
+              listeningDone = true;
+              if (fullText.length > 0) {
+                messages.value.push({
+                  id: Date.now(),
+                  sessionId: currentSessionId.value,
+                  role: "ai",
+                  content: fullText,
+                  timestamp: new Date().toISOString(),
+                });
               }
-              fullText += parsed.delta;
-              typingText.value += parsed.delta;
-              scrollToBottom(false);
+              typingText.value = "";
+              fullText = "";
+              hasReceivedDelta = false;
+              finishLoading();
+              nextTick(() => scrollToBottom(true));
+              return;
             }
-          } catch {
-            // 非 JSON 行：raw 即内容，直接追加（后端发送的是逐字原始字符）
-            if (raw.length > 0) {
-              if (!hasReceivedDelta) {
-                hasReceivedDelta = true;
-                listeningDone = true;
-                typingText.value = "";
-                if (typingTimer !== null) {
-                  clearTimeout(typingTimer);
-                  typingTimer = null;
+
+            if (raw.startsWith("[ERROR]")) {
+              // 后端返回错误：提取信息并停止读取
+              const errMsg = raw.substring(7).trim() || "服务器错误";
+              throw new Error(errMsg);
+            }
+
+            // ---- 增量 token ----
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed.delta) {
+                if (!hasReceivedDelta) {
+                  hasReceivedDelta = true;
+                  listeningDone = true;
+                  typingText.value = "";
+                  if (typingTimer !== null) {
+                    clearTimeout(typingTimer);
+                    typingTimer = null;
+                  }
                 }
+                fullText += parsed.delta;
+                typingText.value += parsed.delta;
+                scrollToBottom(false);
               }
-              fullText += raw;
-              typingText.value += raw;
-              scrollToBottom(false);
+            } catch {
+              // 非 JSON 行：raw 即内容，直接追加（后端发送的是逐字原始字符）
+              if (raw.length > 0) {
+                if (!hasReceivedDelta) {
+                  hasReceivedDelta = true;
+                  listeningDone = true;
+                  typingText.value = "";
+                  if (typingTimer !== null) {
+                    clearTimeout(typingTimer);
+                    typingTimer = null;
+                  }
+                }
+                fullText += raw;
+                typingText.value += raw;
+                scrollToBottom(false);
+              }
             }
           }
         }
+      } catch (readErr) {
+        // ReadableStream 读取异常（连接中断等）：超时场景直接上抛，其余提示“连接中断”
+        if (!streamAborted && readErr instanceof Error && readErr.name !== "AbortError") {
+          console.error("[Chat] 流式读取中断:", readErr);
+          throw new Error("连接中断，请重试");
+        }
+        throw readErr;
       }
 
-      // \u6d41\u5728\u6ca1\u6709 [DONE]/[ERROR] \u7684\u60c5\u51b5\u4e0b\u5173\u95ed
-      throw new Error("\u8fde\u63a5\u610f\u5916\u4e2d\u65ad");
+      // 流在没有 [DONE]/[ERROR] 的情况下关闭
+      if (!streamAborted) {
+        throw new Error("连接意外中断");
+      }
     })
     .catch((err) => {
       clearTimeout(streamTimeout);
 
       if (streamAborted) {
-        ElMessage.error("\u8bf7\u6c42\u8d85\u65f6\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
+        ElMessage.error("请求超时，请稍后重试");
       } else if (err.name === "AbortError") {
+        // 主动取消（非超时），静默处理
         return;
       } else {
-        console.error("[Chat] \u6d41\u5f0f\u8bf7\u6c42\u5f02\u5e38:", err);
+        console.error("[Chat] 流式请求异常:", err);
+        ElMessage.error("流式请求失败: " + (err.message || "网络错误"));
       }
 
       listeningDone = true;
-      if (typingTimer !== null) {
-        clearTimeout(typingTimer);
-        typingTimer = null;
-      }
       typingText.value = "";
-      isLoading.value = false;
+      finishLoading();
 
+      // 已有部分内容则保留（避免已生成的内容丢失）
       if (fullText.length > 0 && !streamAborted && err.name !== "AbortError") {
         messages.value.push({
           id: Date.now(),
@@ -449,15 +472,18 @@ async function handleSend() {
           content: fullText,
           timestamp: new Date().toISOString(),
         });
-      } else if (fullText.length === 0 && !streamAborted && err.name !== "AbortError") {
-        ElMessage.error("\u6d41\u5f0f\u8bf7\u6c42\u5931\u8d25: " + (err.message || "\u7f51\u7edc\u9519\u8bef"));
       }
       fullText = "";
       hasReceivedDelta = false;
       nextTick(() => scrollToBottom(true));
+    })
+    .finally(() => {
+      // 兜底：任何路径都确保结束加载状态
+      clearTimeout(streamTimeout);
+      finishLoading();
     });
 
-  // \u4fdd\u5e95\u503e\u542c\u5b9a\u65f6\u5668
+  // 兜底倾听定时器
   const elapsed = Date.now() - listeningStart;
   const remainingDelay = Math.max(0, listeningDelay - elapsed);
   if (!hasReceivedDelta) {

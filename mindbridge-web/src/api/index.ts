@@ -1,9 +1,13 @@
-﻿import axios from "axios";
+import axios from "axios";
 import { ElMessage } from "element-plus";
 import type { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from "axios";
 
-/** 后端接口基地址 */
-const BASE_URL = "http://localhost:8081";
+/**
+ * 后端接口基地址：
+ * - 开发环境留空，请求走 Vite 代理（vite.config.ts 中 /api -> http://localhost:8081）
+ * - 也可通过环境变量 VITE_API_BASE_URL 覆盖（如部署到独立域名时）
+ */
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "";
 
 /** 统一响应格式 */
 interface ApiResponse<T = unknown> {
@@ -55,7 +59,12 @@ request.interceptors.response.use(
         case 401:
           ElMessage.error("登录已过期，请重新登录");
           localStorage.removeItem("token");
-          window.location.href = "/login";
+          localStorage.removeItem("username");
+          localStorage.removeItem("role");
+          localStorage.removeItem("avatar");
+          if (window.location.pathname !== "/login") {
+            window.location.href = "/login";
+          }
           break;
         case 403:
           ElMessage.error("没有权限访问");
@@ -72,7 +81,7 @@ request.interceptors.response.use(
     } else if (error.message.includes("timeout")) {
       ElMessage.error("请求超时，请检查网络");
     } else {
-      ElMessage.error("网络异常，请稍后重试");
+      ElMessage.error("无法连接服务器，请确认后端服务已启动（http://localhost:8081）");
     }
     return Promise.reject(error);
   }

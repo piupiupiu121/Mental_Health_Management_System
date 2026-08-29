@@ -1,7 +1,15 @@
-﻿import { defineStore } from "pinia";
+import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ElMessage } from "element-plus";
 import router from "@/router";
+import { login as loginApi } from "@/api/user";
+import type { LoginParams } from "@/api/user";
+
+/** 登录结果 */
+export interface LoginResult {
+  ok: boolean;
+  msg?: string;
+}
 
 /**
  * 用户状态管理
@@ -64,6 +72,25 @@ export const useUserStore = defineStore(
     }
 
     /**
+     * 登录：调用后端 /api/user/login，仅在返回 code===200 且包含 token 时保存登录态
+     * @returns { ok: true } 登录成功；{ ok: false, msg } 登录失败
+     */
+    async function login(loginParams: LoginParams): Promise<LoginResult> {
+      try {
+        const res = await loginApi(loginParams);
+        // 只有后端明确返回成功且带有 token 才算登录成功
+        if (res.code === 200 && res.data && res.data.token) {
+          setUserInfo(res.data.token, res.data.username, res.data.role);
+          return { ok: true };
+        }
+        return { ok: false, msg: res.msg || "登录失败" };
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "登录失败";
+        return { ok: false, msg };
+      }
+    }
+
+    /**
      * 从 localStorage 恢复登录状态
      */
     function restoreFromLocal() {
@@ -94,9 +121,7 @@ export const useUserStore = defineStore(
       clearUserInfo,
       restoreFromLocal,
       logout,
+      login,
     };
-  },
-  {
-    persist: false, // 不使用持久化插件，手动管理 localStorage
   }
 );

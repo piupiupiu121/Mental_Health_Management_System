@@ -3,7 +3,7 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { User, Lock } from "@element-plus/icons-vue";
-import { getCaptcha, login } from "@/api/user";
+import { getCaptcha } from "@/api/user";
 import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
@@ -34,7 +34,7 @@ async function loadCaptcha() {
     captchaUuid.value = res.data.uuid;
     captchaImage.value = `data:image/png;base64,${res.data.image}`;
   } catch {
-    ElMessage.error("验证码加载失败");
+    ElMessage.error("验证码加载失败，请确认后端服务已启动");
   }
 }
 
@@ -47,7 +47,7 @@ function refreshCaptcha() {
 }
 
 /**
- * 表单校验
+ * 表单校验：账号 / 密码 / 验证码任一为空则拦截，不发起请求、不跳转
  */
 function validateForm(): boolean {
   if (!loginForm.value.username.trim()) {
@@ -65,36 +65,48 @@ function validateForm(): boolean {
   return true;
 }
 
+/** 根据角色返回对应端首页 */
+function roleHomePath(role: string): string {
+  if (role === "counselor") return "/counselor/home";
+  if (role === "admin") return "/admin";
+  return "/user/home";
+}
+
 /**
- * 提交登录
+ * 提交登录：
+ * 1. 先做本地表单校验（空字段直接拦截）
+ * 2. 再调用后端 /api/user/login，只有 code===200 且返回 token 才算成功
+ * 3. 保存 token 后才跳转到目标页；失败提示并刷新验证码
  */
 async function handleLogin() {
   if (!validateForm()) return;
+  if (loading.value) return;
 
   loading.value = true;
   try {
-    const res = await login({
+    const result = await userStore.login({
       username: loginForm.value.username,
       password: loginForm.value.password,
       captchaUuid: captchaUuid.value,
       captchaCode: loginForm.value.captchaCode,
     });
 
-    // 保存登录信息
-    userStore.setUserInfo(res.data.token, res.data.username, res.data.role);
+    if (!result.ok) {
+      // 失败：刷新验证码（错误提示已由 axios 拦截器统一处理）
+      refreshCaptcha();
+      return;
+    }
 
     ElMessage.success("登录成功！");
 
-    // 根据角色跳转到对应端
-    if (res.data.role === "counselor") {
-      router.push("/counselor/home");
-    } else if (res.data.role === "admin") {
-      router.push("/admin");
+    // 优先跳转到访问前被拦截的目标页，否则按角色进入对应端
+    const redirect = (router.currentRoute.value.query.redirect as string) || "";
+    if (redirect && redirect.startsWith("/")) {
+      router.push(redirect);
     } else {
-      router.push("/user/home");
+      router.push(roleHomePath(userStore.role));
     }
   } catch {
-    // 登录失败时刷新验证码
     refreshCaptcha();
   } finally {
     loading.value = false;

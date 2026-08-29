@@ -19,7 +19,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -338,7 +340,14 @@ public class ChatController {
             ));
         }
 
-        SseEmitter emitter = new SseEmitter(60000L);
+                // 设置超时：0L 表示永不超时（避免长回复/慢网络时中途断开）；如需上限可改为 300000L（5 分钟）
+        SseEmitter emitter = new SseEmitter(0L);
+
+        // 客户端断开 / 出错 / 超时标记：用于逐字循环中提前终止无意义的发送
+        AtomicBoolean disconnected = new AtomicBoolean(false);
+        emitter.onCompletion(() -> disconnected.set(true));
+        emitter.onError(e -> disconnected.set(true));
+        emitter.onTimeout(() -> disconnected.set(true));
 
         // 异步线程：使用同步 chat 方法获取完整回复，然后逐字发送
         new Thread(() -> {
@@ -346,17 +355,44 @@ public class ChatController {
                 // 调用稳定可靠的同步方法
                 String fullReply = deepSeekService.chat(history);
 
-                // 逐字发送（打字机效果）
-                for (int i = 0; i < fullReply.length(); i++) {
-                    String token = String.valueOf(fullReply.charAt(i));
-                    emitter.send(SseEmitter.event().data(token));
-                    Thread.sleep(30);
+                if (fullReply == null || fullReply.isBlank()) {
+                    throw new RuntimeException("AI 生成回复为空，请重试");
                 }
 
-                // 发送结束标记
-                emitter.send(SseEmitter.event().data("[DONE]"));
+                // 逐字发送（打字机效果）；客户端断开则立即停止
+                for (int i = 0; i < fullReply.length(); i++) {
+                    if (disconnected.get()) {
+                        log.warn("[Stream] 客户端已断开，停止推送（进度 {}/{}）", i, fullReply.length());
+                        break;
+                    }
+                    String token = String.valueOf(fullReply.charAt(i));
+                    try {
+                        emitter.send(SseEmitter.event().data(token));
+                    } catch (IOException e) {
+                        log.warn("[Stream] 发送失败（客户端断开），停止推送: {}", e.getMessage());
+                        disconnected.set(true);
+                        break;
+                    }
+                    try {
+                        Thread.sleep(30);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        log.warn("[Stream] 推送线程被中断");
+                        break;
+                    }
+                }
 
-                // 保存完整 AI 回复到数据库
+                // 发送结束标记（客户端未断开才发送）
+                if (!disconnected.get()) {
+                    try {
+                        emitter.send(SseEmitter.event().data("[DONE]"));
+                    } catch (IOException e) {
+                        log.warn("[Stream] 发送 [DONE] 失败（客户端断开）: {}", e.getMessage());
+                        disconnected.set(true);
+                    }
+                }
+
+                // 无论客户端是否断开，都保存完整 AI 回复到数据库（避免对话记录丢失）
                 ConversationMessage aiMsg = new ConversationMessage();
                 aiMsg.setSessionId(finalSessionId);
                 aiMsg.setUserId(finalUserId);
@@ -372,17 +408,45 @@ public class ChatController {
                     sessionMapper.updateById(sess);
                 }
 
-                emitter.complete();
-            } catch (Exception e) {
-                log.error("[Stream] 流式输出异常", e);
+                // 正常结束
                 try {
-                    emitter.send(SseEmitter.event().data("[ERROR] " + e.getMessage()));
+                    emitter.complete();
                 } catch (Exception ignored) {}
-                emitter.completeWithError(e);
+            } catch (Exception e) {
+                log.error("[Stream] 流式输出异常: {} - {}", e.getClass().getSimpleName(), e.getMessage());
+                // 尝试向客户端发送友好的错误消息（客户端可能已断开，失败则忽略）
+                String friendly = buildFriendlyError(e);
+                try {
+                    emitter.send(SseEmitter.event().data("[ERROR] " + friendly));
+                } catch (Exception ignored) {}
+                try {
+                    emitter.completeWithError(e);
+                } catch (Exception ignored) {}
             }
         }).start();
 
         return emitter;
+    }
+
+    /**
+     * 将异常转换为对用户友好的错误提示
+     */
+    private String buildFriendlyError(Exception e) {
+        String msg = e.getMessage();
+        if (msg == null || msg.isBlank()) {
+            return "生成回复失败，请重试";
+        }
+        String lower = msg.toLowerCase(Locale.ROOT);
+        if (lower.contains("timeout") || lower.contains("timed out")) {
+            return "生成回复超时，请重试";
+        }
+        if (lower.contains("connection") || lower.contains("socket")) {
+            return "连接 AI 服务失败，请重试";
+        }
+        if (lower.contains("429") || lower.contains("rate limit")) {
+            return "AI 服务繁忙，请稍后重试";
+        }
+        return msg.length() > 100 ? msg.substring(0, 100) + "..." : msg;
     }
 
     /** 快速创建一个包含错误信息的 SseEmitter */

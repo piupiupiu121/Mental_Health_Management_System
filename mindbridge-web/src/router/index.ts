@@ -42,32 +42,55 @@ function roleHome(role: string): string {
   return "/user/home";
 }
 
+/**
+ * 判断 JWT 是否已过期（解析 payload 中的 exp 字段）
+ * 解析失败时不视为过期，交给后端 401 拦截器兜底
+ */
+function isTokenExpired(token: string | undefined): boolean {
+  if (!token) return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    const payloadPart = parts[1];
+    if (!payloadPart) return true;
+    const payload = JSON.parse(atob(payloadPart));
+    if (typeof payload.exp === "number") {
+      return payload.exp * 1000 < Date.now();
+    }
+  } catch {
+    // 无法解析的 token 视为无效
+    return true;
+  }
+  return false;
+}
+
 router.beforeEach((to, _from, next) => {
   const userStore = useUserStore();
   userStore.restoreFromLocal();
 
   const token = userStore.token;
-  const role = userStore.role;
 
-  // 需要登录的页面
+  // 存在 token 但已过期：清除本地登录态
+  if (token && isTokenExpired(token)) {
+    userStore.clearUserInfo();
+  }
+
+  // 需要登录的页面：没有有效 token 一律重定向到 /login，并记录来源页
   if (to.meta.requiresAuth) {
-    if (!token) {
+    if (!userStore.token) {
       next({ path: "/login", query: { redirect: to.fullPath } });
       return;
     }
     // 角色守卫：来访者端仅 user 可进，疏导师端仅 counselor 可进
     const requiredRole = to.meta.role as string | undefined;
-    if (requiredRole && role !== requiredRole) {
-      next(roleHome(role || "user"));
+    if (requiredRole && userStore.role !== requiredRole) {
+      next(roleHome(userStore.role || "user"));
       return;
     }
   }
 
-  // 已登录用户访问登录页时，直接跳转到自己对应的端
-  if (to.path === "/login" && token) {
-    next(roleHome(role || "user"));
-    return;
-  }
+  // 注意：不再根据 localStorage 残留 token 自动放行 /login，
+  // 登录页必须通过后端验证（填写账号密码）后才能进入系统。
 
   document.title = to.meta?.title ? (to.meta.title as string) : DEFAULT_TITLE;
   next();

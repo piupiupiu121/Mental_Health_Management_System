@@ -15,4 +15,17 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    // 将 /api 请求代理到后端，避免跨域问题
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8081',
+        changeOrigin: true,
+        // 流式接口可能长时间推送，代理超时设为 5 分钟
+        timeout: 300000,
+      },
+    },
+  },
 })

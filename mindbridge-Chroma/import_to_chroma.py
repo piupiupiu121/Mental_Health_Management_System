@@ -18,7 +18,7 @@ MYSQL_DB = "psy_guidance"
 
 EMBED_URL = "http://localhost:5000/embed"
 
-CHROMA_BASE = "http://localhost:8000/api/v1"
+CHROMA_BASE = "http://localhost:8000/api/v2"
 COLLECTION_NAME = "psy_knowledge"
 COLLECTION_UUID_BK = None
 

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public class User {
 
     /** 用户ID */
-    @TableId(value = "user_id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.AUTO)
     private Long userId;
 
     /** 用户名 */
