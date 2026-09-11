@@ -30,6 +30,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 处理无权限访问异常。
+     */
+    @ExceptionHandler(ForbiddenException.class)
+    public Result<Void> handleForbiddenException(ForbiddenException e) {
+        log.warn("访问被拒绝: {}", e.getMessage());
+        return Result.error(403, e.getMessage());
+    }
+
+    /**
      * 处理业务运行时异常
      */
     @ExceptionHandler(RuntimeException.class)

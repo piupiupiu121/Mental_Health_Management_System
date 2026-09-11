@@ -6,12 +6,14 @@ import com.mindbridge.entity.AlertRecord;
 import com.mindbridge.entity.ConversationMessage;
 import com.mindbridge.entity.ConversationSession;
 import com.mindbridge.entity.User;
+import com.mindbridge.exception.ForbiddenException;
 import com.mindbridge.mapper.AlertRecordMapper;
 import com.mindbridge.mapper.ConversationMessageMapper;
 import com.mindbridge.mapper.ConversationSessionMapper;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.service.AlertService;
 import com.mindbridge.util.AESUtil;
+import com.mindbridge.util.SensitiveDataMasker;
 import com.mindbridge.vo.AlertMessageVO;
 import com.mindbridge.vo.AlertSessionVO;
 import com.mindbridge.vo.AlertStatsVO;
@@ -44,6 +46,9 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
 
     @Autowired
     private ConversationMessageMapper conversationMessageMapper;
+
+    @Autowired
+    private SensitiveDataMasker sensitiveDataMasker;
 
     /** 来访者编号匹配：U + 数字，如 U000123 */
     private static final Pattern USER_CODE_PATTERN = Pattern.compile("^U(\\d+)$", Pattern.CASE_INSENSITIVE);
@@ -128,6 +133,11 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
         if ("closed".equals(record.getStatus()) || "ignored".equals(record.getStatus())) {
             throw new RuntimeException("该预警已结案或已忽略，无法接警");
         }
+        if ("processing".equals(record.getStatus())
+                && record.getAssignedCounselorId() != null
+                && !record.getAssignedCounselorId().equals(counselorId)) {
+            throw new RuntimeException("该预警已被其他疏导师接警");
+        }
         record.setStatus("processing");
         record.setAssignedCounselorId(counselorId);
         record.setHandledAt(LocalDateTime.now());
@@ -142,20 +152,21 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     }
 
     @Override
-    public AlertSessionVO getSessionDetail(Long alertId) {
+    public AlertSessionVO getSessionDetail(Long alertId, Long requesterId, String requesterRole) {
         AlertRecord record = this.getById(alertId);
         if (record == null) {
             throw new RuntimeException("预警记录不存在");
         }
+        requireSessionDetailAccess(record, requesterId, requesterRole);
 
         AlertSessionVO vo = new AlertSessionVO();
         vo.setAlertId(record.getId());
         vo.setUserCode(maskUserCode(record.getUserId()));
         vo.setRiskLevel(record.getRiskLevel());
         vo.setStatus(record.getStatus());
-        vo.setTriggerContent(record.getTriggerContent());
+        vo.setTriggerContent(sensitiveDataMasker.maskNullable(record.getTriggerContent()));
         vo.setRiskKeywords(record.getRiskKeywords());
-        vo.setJudgeBasis(record.getJudgeBasis());
+        vo.setJudgeBasis(sensitiveDataMasker.maskNullable(record.getJudgeBasis()));
         vo.setCreateTime(record.getCreateTime());
 
         // 接警人姓名
@@ -166,25 +177,21 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
             }
         }
 
-        // 关联会话与消息（脱敏：仅展示来访者编号，内容解密）
+        // 关联会话与消息（仅展示来访者编号，内容解密后进行文本脱敏）
         if (record.getSessionId() != null) {
             ConversationSession session = conversationSessionMapper.selectById(record.getSessionId());
             if (session != null) {
                 vo.setSessionId(session.getId());
-                vo.setSessionTitle(session.getSessionTitle());
+                vo.setSessionTitle(sensitiveDataMasker.maskNullable(session.getSessionTitle()));
                 vo.setSessionStartTime(session.getStartTime());
             }
 
-            LambdaQueryWrapper<ConversationMessage> msgWrapper = new LambdaQueryWrapper<>();
-            msgWrapper.eq(ConversationMessage::getSessionId, record.getSessionId())
-                    .orderByAsc(ConversationMessage::getCreateTime)
-                    .last("LIMIT 50");
-            List<ConversationMessage> messages = conversationMessageMapper.selectList(msgWrapper);
+            List<ConversationMessage> messages = loadContextMessages(record);
             List<AlertMessageVO> msgVOs = messages.stream().map(m -> {
                 AlertMessageVO mv = new AlertMessageVO();
                 mv.setId(m.getId());
                 mv.setRole(m.getRole());
-                mv.setContent(AESUtil.decrypt(m.getContent()));
+                mv.setContent(sensitiveDataMasker.maskNullable(AESUtil.decrypt(m.getContent())));
                 mv.setIsAlertTrigger(Boolean.TRUE.equals(m.getIsAlertTrigger()));
                 mv.setCreateTime(m.getCreateTime());
                 return mv;
@@ -197,6 +204,60 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     }
 
     /**
+     * 仅允许管理员或该预警的接警疏导师查看完整上下文。
+     */
+    private void requireSessionDetailAccess(AlertRecord record, Long requesterId, String requesterRole) {
+        if ("admin".equalsIgnoreCase(requesterRole)) {
+            return;
+        }
+        if ("counselor".equalsIgnoreCase(requesterRole)
+                && requesterId != null
+                && requesterId.equals(record.getAssignedCounselorId())) {
+            return;
+        }
+        if ("pending".equals(record.getStatus()) && record.getAssignedCounselorId() == null) {
+            throw new ForbiddenException("该预警尚未接警，请先接警后再查看脱敏会话");
+        }
+        throw new ForbiddenException("仅接警疏导师或管理员可查看该脱敏会话");
+    }
+
+    /**
+     * 优先返回触发消息前后各 25 条消息；无触发消息时返回最近 50 条。
+     */
+    private List<ConversationMessage> loadContextMessages(AlertRecord record) {
+        if (record.getSessionId() == null) {
+            return Collections.emptyList();
+        }
+
+        Long triggerMessageId = record.getMessageId();
+        if (triggerMessageId == null) {
+            LambdaQueryWrapper<ConversationMessage> latestWrapper = new LambdaQueryWrapper<>();
+            latestWrapper.eq(ConversationMessage::getSessionId, record.getSessionId())
+                    .orderByDesc(ConversationMessage::getId)
+                    .last("LIMIT 50");
+            List<ConversationMessage> latest = new ArrayList<>(conversationMessageMapper.selectList(latestWrapper));
+            Collections.reverse(latest);
+            return latest;
+        }
+
+        LambdaQueryWrapper<ConversationMessage> beforeWrapper = new LambdaQueryWrapper<>();
+        beforeWrapper.eq(ConversationMessage::getSessionId, record.getSessionId())
+                .le(ConversationMessage::getId, triggerMessageId)
+                .orderByDesc(ConversationMessage::getId)
+                .last("LIMIT 25");
+        List<ConversationMessage> before = new ArrayList<>(conversationMessageMapper.selectList(beforeWrapper));
+        Collections.reverse(before);
+
+        LambdaQueryWrapper<ConversationMessage> afterWrapper = new LambdaQueryWrapper<>();
+        afterWrapper.eq(ConversationMessage::getSessionId, record.getSessionId())
+                .gt(ConversationMessage::getId, triggerMessageId)
+                .orderByAsc(ConversationMessage::getId)
+                .last("LIMIT 25");
+        before.addAll(conversationMessageMapper.selectList(afterWrapper));
+        return before;
+    }
+
+    /**
      * 组装脱敏列表项 VO
      */
     private AlertVO toVO(AlertRecord r, Map<Long, String> counselorNameMap) {
@@ -205,9 +266,9 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
         vo.setUserCode(maskUserCode(r.getUserId()));
         vo.setRiskLevel(r.getRiskLevel());
         vo.setStatus(r.getStatus());
-        vo.setTriggerContent(r.getTriggerContent());
+        vo.setTriggerContent(sensitiveDataMasker.maskNullable(r.getTriggerContent()));
         vo.setRiskKeywords(r.getRiskKeywords());
-        vo.setJudgeBasis(r.getJudgeBasis());
+        vo.setJudgeBasis(sensitiveDataMasker.maskNullable(r.getJudgeBasis()));
         vo.setCreateTime(r.getCreateTime());
         vo.setHandledAt(r.getHandledAt());
         if (r.getAssignedCounselorId() != null) {

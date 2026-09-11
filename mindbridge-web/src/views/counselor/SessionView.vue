@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, ChatLineRound, WarningFilled, Bell } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { getAlertSession } from "@/api/counselor";
+import CommunicationDrawer from "@/components/communication/CommunicationDrawer.vue";
 import type { AlertSessionDetail, AlertMessage } from "@/api/counselor";
 
 const route = useRoute();
@@ -12,6 +13,7 @@ const router = useRouter();
 const loading = ref(false);
 const detail = ref<AlertSessionDetail | null>(null);
 const errorMsg = ref("");
+const chatOpen = ref(false);
 
 /** 风险等级配置 */
 const riskConfig: Record<string, { label: string; tag: string }> = {
@@ -83,8 +85,10 @@ async function load() {
     if (res.code === 200 && res.data) {
       detail.value = res.data;
     }
-  } catch {
-    errorMsg.value = "加载失败，请稍后重试";
+  } catch (err: unknown) {
+    errorMsg.value = err instanceof Error && err.message
+      ? err.message
+      : "加载失败，请稍后重试";
   } finally {
     loading.value = false;
   }
@@ -95,9 +99,14 @@ function goBack() {
   router.push("/counselor/home");
 }
 
-/** 发起在线沟通（人工跟进模块，占位） */
+/** 发起在线沟通（打开实时沟通抽屉） */
 function handleContact() {
-  ElMessage.info("「发起在线沟通」功能开发中，敬请期待");
+  if (!detail.value) return;
+  if (detail.value.status === "pending") {
+    ElMessage.warning("该预警尚未接警，请先回到预警工作台接警后再发起沟通");
+    return;
+  }
+  chatOpen.value = true;
 }
 
 /** 消息角色显示名 */
@@ -114,7 +123,7 @@ onMounted(load);
     <div class="page-header">
       <el-button :icon="ArrowLeft" @click="goBack">返回工作台</el-button>
       <h2 class="page-title">脱敏会话查看</h2>
-      <span class="page-subtitle">身份已脱敏，仅展示来访者编号</span>
+      <span class="page-subtitle">身份与联系方式已脱敏，正文敏感信息以 [已脱敏] 显示</span>
     </div>
 
     <!-- 无 ID 空状态 -->
@@ -216,11 +225,27 @@ onMounted(load);
 
       <!-- 操作区 -->
       <div class="action-bar">
-        <el-button type="primary" size="large" round @click="handleContact">
+        <el-button
+          v-if="detail.status === 'processing'"
+          type="primary"
+          size="large"
+          round
+          @click="handleContact"
+        >
           发起在线沟通
         </el-button>
-        <span class="action-hint">在线沟通功能属于「人工跟进」模块，正在开发中</span>
+        <el-tag v-else-if="detail.status === 'closed'" type="info" size="large" effect="plain">该案例已结案</el-tag>
+        <el-tag v-else type="warning" size="large" effect="plain">接警后可发起在线沟通</el-tag>
       </div>
+
+      <!-- 在线沟通抽屉 -->
+      <CommunicationDrawer
+        v-model="chatOpen"
+        :alert-id="detail.alertId"
+        :peer-name="detail.userCode"
+        role="counselor"
+        :can-send="detail.status === 'processing'"
+      />
     </template>
   </div>
 </template>
@@ -486,3 +511,5 @@ onMounted(load);
   }
 }
 </style>
+
+

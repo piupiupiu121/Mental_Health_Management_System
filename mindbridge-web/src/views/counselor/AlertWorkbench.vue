@@ -139,8 +139,13 @@ async function handleClaim(row: AlertItem) {
   }
 }
 
-/** 查看脱敏会话（占位页） */
+/** 查看脱敏会话 */
 function viewSession(row: AlertItem) {
+  const role = localStorage.getItem("role");
+  if (row.status === "pending" && !row.counselorName && role !== "admin") {
+    ElMessage.warning("该预警尚未接警，请先接警后再查看脱敏会话");
+    return;
+  }
   router.push(`/counselor/session/${row.id}`);
 }
 

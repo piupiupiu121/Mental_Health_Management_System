@@ -38,6 +38,17 @@ public class AlertController {
     }
 
     /**
+     * 从请求头中提取当前登录用户角色。
+     */
+    private String getCurrentUserRole(HttpServletRequest request) {
+        String bearerToken = request.getHeader("Authorization");
+        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
+            return jwtUtil.getRoleFromToken(bearerToken.substring(7));
+        }
+        throw new RuntimeException("未登录");
+    }
+
+    /**
      * GET /api/alert/list?status=&riskLevel=&keyword=
      * 预警列表（脱敏），按风险等级排序
      */
@@ -63,8 +74,10 @@ public class AlertController {
      * 脱敏会话详情（预警信息 + 关联会话消息时间线）
      */
     @GetMapping("/{id}/session")
-    public Result<AlertSessionVO> sessionDetail(@PathVariable Long id) {
-        return Result.success(alertService.getSessionDetail(id));
+    public Result<AlertSessionVO> sessionDetail(@PathVariable Long id, HttpServletRequest request) {
+        Long requesterId = getCurrentUserId(request);
+        String requesterRole = getCurrentUserRole(request);
+        return Result.success(alertService.getSessionDetail(id, requesterId, requesterRole));
     }
 
     /**

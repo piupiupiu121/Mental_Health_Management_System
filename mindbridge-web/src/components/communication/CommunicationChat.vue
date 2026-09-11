@@ -1,0 +1,400 @@
+<script setup lang="ts">
+import { ref, watch, nextTick, onMounted, onUnmounted } from "vue";
+import { ElMessage } from "element-plus";
+import { Promotion, ChatLineRound } from "@element-plus/icons-vue";
+import type { Client, StompSubscription, IFrame } from "@stomp/stompjs";
+import { createStompClient } from "@/utils/stomp";
+import { getCommunicationMessages, markCommunicationRead } from "@/api/communication";
+import type { CommunicationMessage } from "@/api/communication";
+
+const props = withDefaults(
+  defineProps<{
+    alertId: number;
+    peerName: string;
+    role: "counselor" | "user";
+    canSend?: boolean;
+  }>(),
+  { canSend: true }
+);
+
+const messages = ref<CommunicationMessage[]>([]);
+const msgIds = ref<Set<number>>(new Set());
+const loading = ref(false);
+const connected = ref(false);
+const sending = ref(false);
+const input = ref("");
+const bodyRef = ref<HTMLElement | null>(null);
+
+let client: Client | null = null;
+let subscription: StompSubscription | null = null;
+
+function destination() {
+  return `/user/queue/comm/${props.alertId}`;
+}
+
+function formatTime(value?: string): string {
+  if (!value) return "";
+  return value.replace("T", " ").slice(0, 16);
+}
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (bodyRef.value) {
+      bodyRef.value.scrollTop = bodyRef.value.scrollHeight;
+    }
+  });
+}
+
+function appendMessage(msg: CommunicationMessage) {
+  if (msgIds.value.has(msg.id)) return;
+  msgIds.value.add(msg.id);
+  messages.value.push(msg);
+  scrollToBottom();
+}
+
+async function loadMessages() {
+  loading.value = true;
+  try {
+    const res = await getCommunicationMessages(props.alertId);
+    if (res.code === 200 && res.data) {
+      messages.value = res.data.messages || [];
+      msgIds.value = new Set(messages.value.map((m) => m.id));
+      scrollToBottom();
+      markCommunicationRead(props.alertId).catch(() => {});
+    }
+  } catch {
+    // 拦截器已提示
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onFrame(frame: IFrame) {
+  try {
+    const msg = JSON.parse(frame.body) as CommunicationMessage;
+    appendMessage(msg);
+    if (!msg.mine) {
+      markCommunicationRead(props.alertId).catch(() => {});
+    }
+  } catch {
+    // 忽略无法解析的帧
+  }
+}
+
+function subscribeCurrent() {
+  if (!client || !client.connected) return;
+  if (subscription) {
+    try {
+      subscription.unsubscribe();
+    } catch {
+      // ignore
+    }
+    subscription = null;
+  }
+  subscription = client.subscribe(destination(), onFrame);
+}
+
+function connect() {
+  client = createStompClient(() => {
+    connected.value = true;
+    subscribeCurrent();
+  });
+  client.activate();
+}
+
+function disconnect() {
+  if (subscription) {
+    try {
+      subscription.unsubscribe();
+    } catch {
+      // ignore
+    }
+    subscription = null;
+  }
+  if (client) {
+    try {
+      client.deactivate();
+    } catch {
+      // ignore
+    }
+    client = null;
+  }
+  connected.value = false;
+}
+
+async function sendMessage() {
+  const content = input.value.trim();
+  if (!content) return;
+  if (!connected.value || !client) {
+    ElMessage.warning("连接尚未就绪，请稍候重试");
+    return;
+  }
+  sending.value = true;
+  try {
+    client.publish({
+      destination: `/app/comm/${props.alertId}/send`,
+      body: JSON.stringify({ content }),
+    });
+    input.value = "";
+  } catch {
+    ElMessage.error("发送失败，请重试");
+  } finally {
+    sending.value = false;
+  }
+}
+
+function onInputKeydown(e: KeyboardEvent) {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+watch(
+  () => props.alertId,
+  () => {
+    messages.value = [];
+    msgIds.value = new Set();
+    loadMessages();
+    subscribeCurrent();
+  },
+  { immediate: true }
+);
+
+onMounted(connect);
+onUnmounted(disconnect);
+</script>
+
+<template>
+  <div class="comm-chat">
+    <!-- 会话头部 -->
+    <div class="chat-head">
+      <div class="head-avatar">
+        <el-icon :size="18"><ChatLineRound /></el-icon>
+      </div>
+      <div class="head-info">
+        <div class="head-name">{{ peerName || "沟通会话" }}</div>
+        <div class="head-status">
+          <span class="dot" :class="connected ? 'online' : ''" />
+          {{ connected ? "实时在线" : "连接中…" }}
+        </div>
+      </div>
+    </div>
+
+    <!-- 消息区 -->
+    <div ref="bodyRef" class="chat-body" v-loading="loading">
+      <div v-if="messages.length === 0 && !loading" class="empty-tip">
+        <el-icon :size="30"><ChatLineRound /></el-icon>
+        <p>暂无消息，发送第一条消息开始沟通吧</p>
+      </div>
+      <div
+        v-for="msg in messages"
+        :key="msg.id"
+        class="msg-row"
+        :class="[msg.senderType === 'system' ? 'system' : msg.mine ? 'mine' : 'peer']"
+      >
+        <div v-if="msg.senderType === 'system'" class="sys-bubble">
+          {{ msg.content }}
+        </div>
+        <template v-else>
+          <div class="bubble">{{ msg.content }}</div>
+          <div class="msg-meta">
+            <span>{{ msg.mine ? "我" : msg.senderType === "counselor" ? "疏导师" : "来访者" }}</span>
+            <span>{{ formatTime(msg.createTime) }}</span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="chat-input">
+      <template v-if="canSend">
+        <el-input
+          v-model="input"
+          type="textarea"
+          :rows="2"
+          resize="none"
+          maxlength="2000"
+          show-word-limit
+          placeholder="输入想说的话，Enter 发送，Shift+Enter 换行"
+          @keydown="onInputKeydown"
+        />
+        <el-button
+          type="primary"
+          :icon="Promotion"
+          :loading="sending"
+          :disabled="!connected"
+          @click="sendMessage"
+        >
+          发送
+        </el-button>
+      </template>
+      <div v-else class="closed-tip">该案例已结案，当前仅可查看历史沟通记录</div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.comm-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 420px;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(108, 155, 207, 0.12);
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef1f6;
+  background: #fafbfc;
+}
+
+.head-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+}
+
+.head-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.head-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c0c4cc;
+}
+
+.dot.online {
+  background: #67c23a;
+}
+
+.chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #f7f9fc;
+}
+
+.empty-tip {
+  margin: auto;
+  text-align: center;
+  color: #b3b8c0;
+}
+
+.empty-tip p {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.msg-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-row.mine {
+  align-items: flex-end;
+}
+
+.msg-row.peer {
+  align-items: flex-start;
+}
+
+.bubble {
+  max-width: 78%;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 12px;
+}
+
+.msg-row.mine .bubble {
+  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  color: #fff;
+  border-bottom-right-radius: 3px;
+}
+
+.msg-row.peer .bubble {
+  background: #fff;
+  color: #303133;
+  border: 1px solid #e6ebf2;
+  border-bottom-left-radius: 3px;
+}
+
+.msg-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: #b3b8c0;
+  margin-top: 4px;
+}
+
+.msg-row.system {
+  align-items: center;
+}
+
+.sys-bubble {
+  max-width: 88%;
+  background: rgba(108, 155, 207, 0.08);
+  color: #6a7078;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed rgba(108, 155, 207, 0.25);
+}
+
+.chat-input {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 12px 14px;
+  border-top: 1px solid #eef1f6;
+  background: #fff;
+}
+
+.chat-input .el-textarea {
+  flex: 1;
+}
+
+.chat-input .el-button {
+  height: 56px;
+}
+
+.closed-tip {
+  flex: 1;
+  text-align: center;
+  color: #909399;
+  font-size: 13px;
+  padding: 18px 0;
+}
+</style>

@@ -16,6 +16,7 @@ MindBridge（心灵桥梁）- 心理健康管理系统，包含AI心理疏导对
 4. 趋势分析: TrendController + TrendService
 5. 用户认证: UserController + UserServiceImpl (JWT + 图形验证码 + 邮箱验证码)
 6. RAG知识库: embedding_server.py + import_to_chroma.py (Python Flask服务)
+7. 咨询师预警模块: AlertController + api/counselor.ts (预警列表/统计/认领/会话详情)
 
 ## 关键设计
 - 对话内容使用 AES/ECB/PKCS5Padding 加密存储

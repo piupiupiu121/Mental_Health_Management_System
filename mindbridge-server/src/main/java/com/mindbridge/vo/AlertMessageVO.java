@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 脱敏会话消息 VO（内容已解密）
+ * 脱敏会话消息 VO（内容解密后已脱敏）
  */
 @Data
 public class AlertMessageVO {
@@ -16,7 +16,7 @@ public class AlertMessageVO {
     /** 消息角色: user / assistant */
     private String role;
 
-    /** 消息内容（解密后的明文） */
+    /** 消息内容（解密并脱敏后的文本） */
     private String content;
 
     /** 是否触发预警的消息 */

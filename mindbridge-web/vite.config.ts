@@ -26,6 +26,14 @@ export default defineConfig({
         // 流式接口可能长时间推送，代理超时设为 5 分钟
         timeout: 300000,
       },
+      // WebSocket（在线沟通 STOMP）代理到后端
+      '/ws': {
+        target: 'ws://localhost:8081',
+        ws: true,
+        changeOrigin: true,
+        timeout: 300000,
+      },
     },
   },
 })
+

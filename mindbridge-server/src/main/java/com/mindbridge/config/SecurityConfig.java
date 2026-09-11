@@ -29,13 +29,15 @@ public class SecurityConfig {
             "/api/user/register",
             "/api/user/send-email-code",
             // SseEmitter 流式接口，内部已通过 requireUserId() 自行验证 JWT
-            "/api/chat/send-stream"
+            "/api/chat/send-stream",
+            // WebSocket 握手：真实身份在 STOMP CONNECT 帧内通过 JWT 校验
+            "/ws/**"
     };
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                
+
             // 关闭 CSRF（前后端分离不需要）
             .csrf(csrf -> csrf.disable())
             // 无状态会话（不创建 Session）
@@ -46,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers(PERMIT_ALL_PATHS).permitAll()
                 // 预警模块：仅心理疏导师 / 数据管理员可访问（RBAC）
                 .requestMatchers("/api/alert/**").hasAnyRole("COUNSELOR", "ADMIN")
+                // 人工跟进模块：仅心理疏导师 / 数据管理员可访问（RBAC）
+                .requestMatchers("/api/followup/**").hasAnyRole("COUNSELOR", "ADMIN")
                 // 其余接口需要认证
                 .anyRequest().authenticated()
             )

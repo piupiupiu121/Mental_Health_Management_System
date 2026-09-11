@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 脱敏会话查看详情 VO
- * 包含预警信息 + 关联会话消息时间线（已脱敏、已解密）
+ * 包含预警信息 + 关联会话消息时间线（解密后已脱敏）
  */
 @Data
 public class AlertSessionVO {

@@ -37,7 +37,7 @@ const typingText = ref("");
 /** 打字机动画定时器句柄 */
 let typingTimer: number | null = null;
 /** 倾听阶段是否已结束 */
-let listeningDone = false;
+const listeningDone = ref(false);
 /** 是否显示满意度反馈 */
 const showSatisfaction = ref(false);
 /** 是否已提交满意度 */
@@ -291,7 +291,7 @@ async function handleSend() {
   // 调用后端流式 API（直接 fetch + ReadableStream）
   isLoading.value = true;
   typingText.value = "";
-  listeningDone = false;
+  listeningDone.value = false;
 
   const listeningStart = Date.now();
   const listeningDelay = 800;
@@ -325,6 +325,8 @@ async function handleSend() {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      "Cache-Control": "no-cache",
       Authorization: "Bearer " + (token || ""),
     },
     body: JSON.stringify({
@@ -372,7 +374,7 @@ async function handleSend() {
 
             // ---- 命令事件 ----
             if (raw === "[DONE]") {
-              listeningDone = true;
+              listeningDone.value = true;
               if (fullText.length > 0) {
                 messages.value.push({
                   id: Date.now(),
@@ -387,6 +389,12 @@ async function handleSend() {
               hasReceivedDelta = false;
               finishLoading();
               nextTick(() => scrollToBottom(true));
+              // 正常结束后主动释放响应流，避免后续请求受前一连接影响。
+              try {
+                await reader.cancel();
+              } catch {
+                // 服务端可能已经关闭连接，可安全忽略。
+              }
               return;
             }
 
@@ -402,7 +410,7 @@ async function handleSend() {
               if (parsed.delta) {
                 if (!hasReceivedDelta) {
                   hasReceivedDelta = true;
-                  listeningDone = true;
+                  listeningDone.value = true;
                   typingText.value = "";
                   if (typingTimer !== null) {
                     clearTimeout(typingTimer);
@@ -418,7 +426,7 @@ async function handleSend() {
               if (raw.length > 0) {
                 if (!hasReceivedDelta) {
                   hasReceivedDelta = true;
-                  listeningDone = true;
+                  listeningDone.value = true;
                   typingText.value = "";
                   if (typingTimer !== null) {
                     clearTimeout(typingTimer);
@@ -459,7 +467,7 @@ async function handleSend() {
         ElMessage.error("流式请求失败: " + (err.message || "网络错误"));
       }
 
-      listeningDone = true;
+      listeningDone.value = true;
       typingText.value = "";
       finishLoading();
 
@@ -489,7 +497,7 @@ async function handleSend() {
   if (!hasReceivedDelta) {
     typingTimer = window.setTimeout(() => {
       if (!hasReceivedDelta) {
-        listeningDone = true;
+        listeningDone.value = true;
       }
       typingTimer = null;
     }, remainingDelay);

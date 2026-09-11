@@ -8,11 +8,13 @@ import com.mindbridge.mapper.ConversationMessageMapper;
 import com.mindbridge.mapper.ConversationSessionMapper;
 import com.mindbridge.service.DeepSeekService;
 import com.mindbridge.service.RAGService;
+import com.mindbridge.service.RiskMonitoringService;
 import com.mindbridge.util.AESUtil;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +41,9 @@ public class ChatController {
     private RAGService ragService;
 
     @Autowired
+    private RiskMonitoringService riskMonitoringService;
+
+    @Autowired
     private ConversationSessionMapper sessionMapper;
 
     @Autowired
@@ -62,6 +67,18 @@ public class ChatController {
             throw new RuntimeException("用户未登录或 Token 已过期");
         }
         return userId;
+    }
+
+    /**
+     * 风险监测失败不能影响用户正常对话，因此单独捕获异常并记录日志。
+     */
+    private void monitorRisk(Long userId, Long sessionId, Long messageId, String content) {
+        try {
+            riskMonitoringService.evaluateAndRecord(userId, sessionId, messageId, content);
+        } catch (Exception e) {
+            log.error("[风险监测] 处理失败: sessionId={}, messageId={}, error={}",
+                    sessionId, messageId, e.getMessage(), e);
+        }
     }
 
     // ========== API 接口 ==========
@@ -169,6 +186,7 @@ public class ChatController {
             userMsg.setContent(AESUtil.encrypt(content));
             userMsg.setCreateTime(LocalDateTime.now());
             messageMapper.insert(userMsg);
+            monitorRisk(userId, sessionId, userMsg.getId(), content);
 
             // 获取系统提示词
             log.info("[Chat] 用户消息: \"{}\"", content.length() > 50 ? content.substring(0, 50) + "..." : content);
@@ -259,7 +277,7 @@ public class ChatController {
     /**
      * 流式发送消息（模拟流式：同步获取完整回复后逐字推送）
      */
-    @PostMapping("/send-stream")
+    @PostMapping(value = "/send-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sendMessageStream(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Long userId;
         Long sessionId;
@@ -298,6 +316,7 @@ public class ChatController {
         userMsg.setContent(AESUtil.encrypt(finalContent));
         userMsg.setCreateTime(LocalDateTime.now());
         messageMapper.insert(userMsg);
+        monitorRisk(finalUserId, finalSessionId, userMsg.getId(), finalContent);
 
         // 更新会话标题
         if (session.getSessionTitle() == null || session.getSessionTitle().equals("新的疏导对话")) {
@@ -367,7 +386,9 @@ public class ChatController {
                     }
                     String token = String.valueOf(fullReply.charAt(i));
                     try {
-                        emitter.send(SseEmitter.event().data(token));
+                        emitter.send(SseEmitter.event()
+                                .name("delta")
+                                .data(Map.of("delta", token), MediaType.APPLICATION_JSON));
                     } catch (IOException e) {
                         log.warn("[Stream] 发送失败（客户端断开），停止推送: {}", e.getMessage());
                         disconnected.set(true);
@@ -382,17 +403,7 @@ public class ChatController {
                     }
                 }
 
-                // 发送结束标记（客户端未断开才发送）
-                if (!disconnected.get()) {
-                    try {
-                        emitter.send(SseEmitter.event().data("[DONE]"));
-                    } catch (IOException e) {
-                        log.warn("[Stream] 发送 [DONE] 失败（客户端断开）: {}", e.getMessage());
-                        disconnected.set(true);
-                    }
-                }
-
-                // 无论客户端是否断开，都保存完整 AI 回复到数据库（避免对话记录丢失）
+                // 先把完整回复落库，再发送结束标记，避免前端释放连接时丢失回复。
                 ConversationMessage aiMsg = new ConversationMessage();
                 aiMsg.setSessionId(finalSessionId);
                 aiMsg.setUserId(finalUserId);
@@ -406,6 +417,16 @@ public class ChatController {
                 if (sess != null) {
                     sess.setMessageCount(sess.getMessageCount() != null ? sess.getMessageCount() + 2 : 2);
                     sessionMapper.updateById(sess);
+                }
+
+                // 发送结束标记（客户端未断开才发送）
+                if (!disconnected.get()) {
+                    try {
+                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                    } catch (IOException e) {
+                        log.warn("[Stream] 发送 [DONE] 失败（客户端断开）: {}", e.getMessage());
+                        disconnected.set(true);
+                    }
                 }
 
                 // 正常结束

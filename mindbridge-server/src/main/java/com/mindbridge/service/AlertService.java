@@ -34,8 +34,11 @@ public interface AlertService extends IService<AlertRecord> {
     AlertVO claimAlert(Long alertId, Long counselorId);
 
     /**
-     * 查询脱敏会话详情（预警信息 + 关联会话消息时间线，内容已解密）
-     * @param alertId 预警ID
+     * 查询脱敏会话详情（预警信息 + 关联会话消息时间线，内容已脱敏）
+     *
+     * @param alertId      预警ID
+     * @param requesterId  当前登录用户ID
+     * @param requesterRole 当前登录用户角色
      */
-    AlertSessionVO getSessionDetail(Long alertId);
+    AlertSessionVO getSessionDetail(Long alertId, Long requesterId, String requesterRole);
 }

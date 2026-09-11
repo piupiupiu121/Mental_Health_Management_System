@@ -14,6 +14,7 @@ import {
   SwitchButton,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import { getCommunicationUnreadCount } from "@/api/communication";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -25,11 +26,26 @@ const mobileSidebarVisible = ref(false);
 
 const displayName = computed(() => userStore.username || "疏导师");
 
+/** 人工跟进菜单未读回复角标 */
+const counselorUnread = ref(0);
+let unreadTimer: ReturnType<typeof setInterval> | null = null;
+
+async function refreshUnread() {
+  try {
+    const res = await getCommunicationUnreadCount();
+    if (res.code === 200 && res.data) {
+      counselorUnread.value = res.data.count;
+    }
+  } catch {
+    // 拦截器已提示
+  }
+}
+
 /** 侧边栏菜单项（未开发模块置灰） */
 const menuItems = [
   { path: "/counselor/home", icon: Bell, label: "预警工作台", disabled: false },
   { path: "/counselor/session", icon: ChatLineRound, label: "脱敏会话查看", disabled: false },
-  { path: "/counselor/followup", icon: Files, label: "人工跟进", disabled: true },
+  { path: "/counselor/followup", icon: Files, label: "人工跟进", disabled: false },
   { path: "/counselor/annotation", icon: Collection, label: "案例标注反馈", disabled: true },
   { path: "/counselor/stats", icon: DataAnalysis, label: "个人工作统计", disabled: true },
 ];
@@ -75,10 +91,13 @@ onMounted(() => {
   checkMobile();
   window.addEventListener("resize", checkMobile);
   userStore.restoreFromLocal();
+  refreshUnread();
+  unreadTimer = setInterval(refreshUnread, 30000);
 });
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
+  if (unreadTimer) clearInterval(unreadTimer);
 });
 </script>
 
@@ -165,7 +184,15 @@ onUnmounted(() => {
             >
               <el-icon><component :is="item.icon" /></el-icon>
               <template #title>
-                <span>{{ item.label }}</span>
+                <span class="menu-label-row">
+                  <span>{{ item.label }}</span>
+                  <el-badge
+                    v-if="item.path === '/counselor/followup' && counselorUnread > 0"
+                    :value="counselorUnread"
+                    type="danger"
+                    class="menu-badge"
+                  />
+                </span>
                 <el-tag v-if="item.disabled" size="small" type="info" class="dev-tag">开发中</el-tag>
               </template>
             </el-menu-item>
@@ -351,6 +378,16 @@ onUnmounted(() => {
   font-size: 18px;
 }
 
+.menu-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-badge {
+  transform: scale(0.9);
+}
+
 .dev-tag {
   margin-left: 6px;
   transform: scale(0.85);
@@ -396,3 +433,5 @@ onUnmounted(() => {
   }
 }
 </style>
+
+

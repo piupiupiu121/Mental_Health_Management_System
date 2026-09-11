@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import {
   HomeFilled,
   ChatDotRound,
+  ChatLineRound,
   EditPen,
   Document,
   TrendCharts,
@@ -15,6 +16,7 @@ import {
   SwitchButton,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import { getCommunicationUnreadCount } from "@/api/communication";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -30,11 +32,27 @@ const mobileSidebarVisible = ref(false);
 /** 当前用户名（兜底显示） */
 const displayName = computed(() => userStore.username || "用户");
 
+/** 疏导师沟通未读角标 */
+const commUnread = ref(0);
+let unreadTimer: ReturnType<typeof setInterval> | null = null;
+
+async function refreshUnread() {
+  try {
+    const res = await getCommunicationUnreadCount();
+    if (res.code === 200 && res.data) {
+      commUnread.value = res.data.count;
+    }
+  } catch {
+    // 拦截器已提示
+  }
+}
+
 /** 侧边栏菜单项 */
 const menuItems = [
   { path: "/user/home", icon: HomeFilled, label: "首页" },
   { path: "/user/chat", icon: ChatDotRound, label: "AI 对话疏导" },
   { path: "/user/checkin", icon: EditPen, label: "情绪打卡" },
+  { path: "/user/contact", icon: ChatLineRound, label: "疏导师沟通" },
   { path: "/user/assessment", icon: Document, label: "心理测评" },
   { path: "/user/trends", icon: TrendCharts, label: "历史趋势" },
   { path: "/user/profile", icon: User, label: "个人中心" },
@@ -93,10 +111,13 @@ onMounted(() => {
   window.addEventListener("resize", checkMobile);
   // 进入布局时从 localStorage 恢复用户状态
   userStore.restoreFromLocal();
+  refreshUnread();
+  unreadTimer = setInterval(refreshUnread, 20000);
 });
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
+  if (unreadTimer) clearInterval(unreadTimer);
 });
 </script>
 
@@ -190,7 +211,15 @@ onUnmounted(() => {
             >
               <el-icon><component :is="item.icon" /></el-icon>
               <template #title>
-                <span>{{ item.label }}</span>
+                <span class="menu-label-row">
+                  <span>{{ item.label }}</span>
+                  <el-badge
+                    v-if="item.path === '/user/contact' && commUnread > 0"
+                    :value="commUnread"
+                    type="danger"
+                    class="menu-badge"
+                  />
+                </span>
               </template>
             </el-menu-item>
           </el-menu>
@@ -382,6 +411,16 @@ onUnmounted(() => {
   font-size: 18px;
 }
 
+.menu-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-badge {
+  transform: scale(0.9);
+}
+
 /* ===== 主内容区 ===== */
 .layout-main {
   padding: 24px;
@@ -424,3 +463,6 @@ onUnmounted(() => {
   }
 }
 </style>
+
+
+
