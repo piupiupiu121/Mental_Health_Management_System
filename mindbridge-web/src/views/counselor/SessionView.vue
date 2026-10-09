@@ -376,11 +376,11 @@ onMounted(load);
 }
 
 .msg-row.user {
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .msg-row.assistant {
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 
 .msg-content {
@@ -390,6 +390,10 @@ onMounted(load);
 }
 
 .msg-row.user .msg-content {
+  align-items: flex-start;
+}
+
+.msg-row.assistant .msg-content {
   align-items: flex-end;
 }
 
@@ -411,16 +415,16 @@ onMounted(load);
 }
 
 .bubble.user {
-  background: linear-gradient(135deg, #6C9BCF 0%, #7DCEA0 100%);
-  color: #fff;
-  border-radius: 14px 14px 2px 14px;
+  background: #f7f9fc;
+  color: #303133;
+  border-radius: 2px 14px 14px 14px;
+  border: 1px solid #eef1f6;
 }
 
 .bubble.assistant {
-  background: #f7f9fc;
-  color: #303133;
-  border-radius: 14px 14px 14px 2px;
-  border: 1px solid #eef1f6;
+  background: linear-gradient(135deg, #6C9BCF 0%, #7DCEA0 100%);
+  color: #fff;
+  border-radius: 14px 14px 2px 14px;
 }
 
 .bubble.trigger {
@@ -443,7 +447,7 @@ onMounted(load);
   border-radius: 3px;
 }
 
-.bubble.user :deep(.risk-kw) {
+.bubble.assistant :deep(.risk-kw) {
   background: rgba(255, 255, 255, 0.92);
 }
 

@@ -1,6 +1,7 @@
 package com.mindbridge.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -44,6 +45,9 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             // 配置接口权限
             .authorizeHttpRequests(auth -> auth
+                // SSE 完成后的 ASYNC 派发和容器错误页不再重复鉴权；首次 REQUEST 仍需经过权限规则。
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                .requestMatchers("/error").permitAll()
                 // 放行登录注册等公开接口
                 .requestMatchers(PERMIT_ALL_PATHS).permitAll()
                 // 预警模块：仅心理疏导师 / 数据管理员可访问（RBAC）

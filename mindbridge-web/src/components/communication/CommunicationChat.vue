@@ -32,6 +32,10 @@ function destination() {
   return `/user/queue/comm/${props.alertId}`;
 }
 
+function isMine(msg: CommunicationMessage): boolean {
+  return msg.senderType !== "system" && msg.senderType === props.role;
+}
+
 function formatTime(value?: string): string {
   if (!value) return "";
   return value.replace("T", " ").slice(0, 16);
@@ -73,7 +77,7 @@ function onFrame(frame: IFrame) {
   try {
     const msg = JSON.parse(frame.body) as CommunicationMessage;
     appendMessage(msg);
-    if (!msg.mine) {
+    if (!isMine(msg)) {
       markCommunicationRead(props.alertId).catch(() => {});
     }
   } catch {
@@ -191,7 +195,7 @@ onUnmounted(disconnect);
         v-for="msg in messages"
         :key="msg.id"
         class="msg-row"
-        :class="[msg.senderType === 'system' ? 'system' : msg.mine ? 'mine' : 'peer']"
+        :class="[msg.senderType === 'system' ? 'system' : isMine(msg) ? 'mine' : 'peer']"
       >
         <div v-if="msg.senderType === 'system'" class="sys-bubble">
           {{ msg.content }}
@@ -199,7 +203,7 @@ onUnmounted(disconnect);
         <template v-else>
           <div class="bubble">{{ msg.content }}</div>
           <div class="msg-meta">
-            <span>{{ msg.mine ? "我" : msg.senderType === "counselor" ? "疏导师" : "来访者" }}</span>
+            <span>{{ isMine(msg) ? "我" : msg.senderType === "counselor" ? "疏导师" : "来访者" }}</span>
             <span>{{ formatTime(msg.createTime) }}</span>
           </div>
         </template>

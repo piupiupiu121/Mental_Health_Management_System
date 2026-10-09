@@ -17,6 +17,7 @@ import {
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import { getCommunicationUnreadCount } from "@/api/communication";
+import { getFeedbackUnreadCount } from "@/api/feedback";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -34,14 +35,14 @@ const displayName = computed(() => userStore.username || "用户");
 
 /** 疏导师沟通未读角标 */
 const commUnread = ref(0);
+const feedbackUnread = ref(0);
 let unreadTimer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshUnread() {
   try {
-    const res = await getCommunicationUnreadCount();
-    if (res.code === 200 && res.data) {
-      commUnread.value = res.data.count;
-    }
+    const [commRes, feedbackRes] = await Promise.all([getCommunicationUnreadCount(), getFeedbackUnreadCount()]);
+    if (commRes.code === 200 && commRes.data) commUnread.value = commRes.data.count;
+    if (feedbackRes.code === 200 && feedbackRes.data) feedbackUnread.value = feedbackRes.data.count;
   } catch {
     // 拦截器已提示
   }
@@ -53,6 +54,7 @@ const menuItems = [
   { path: "/user/chat", icon: ChatDotRound, label: "AI 对话疏导" },
   { path: "/user/checkin", icon: EditPen, label: "情绪打卡" },
   { path: "/user/contact", icon: ChatLineRound, label: "疏导师沟通" },
+  { path: "/user/feedback", icon: Document, label: "案例反馈" },
   { path: "/user/assessment", icon: Document, label: "心理测评" },
   { path: "/user/trends", icon: TrendCharts, label: "历史趋势" },
   { path: "/user/profile", icon: User, label: "个人中心" },
@@ -212,13 +214,15 @@ onUnmounted(() => {
               <el-icon><component :is="item.icon" /></el-icon>
               <template #title>
                 <span class="menu-label-row">
-                  <span>{{ item.label }}</span>
-                  <el-badge
+                  <span class="menu-label-text">{{ item.label }}</span>
+                  <span
                     v-if="item.path === '/user/contact' && commUnread > 0"
-                    :value="commUnread"
-                    type="danger"
-                    class="menu-badge"
-                  />
+                    class="menu-unread-badge"
+                  >{{ commUnread > 99 ? '99+' : commUnread }}</span>
+                  <span
+                    v-if="item.path === '/user/feedback' && feedbackUnread > 0"
+                    class="menu-unread-badge"
+                  >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>
                 </span>
               </template>
             </el-menu-item>
@@ -412,13 +416,35 @@ onUnmounted(() => {
 }
 
 .menu-label-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  gap: 8px;
 }
 
-.menu-badge {
-  transform: scale(0.9);
+.menu-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-unread-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #f56c6c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(245, 108, 108, 0.28);
 }
 
 /* ===== 主内容区 ===== */

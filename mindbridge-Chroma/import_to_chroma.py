@@ -18,7 +18,7 @@ MYSQL_DB = "psy_guidance"
 
 EMBED_URL = "http://localhost:5000/embed"
 
-CHROMA_BASE = "http://localhost:8000/api/v2"
+CHROMA_BASE = "http://localhost:8000/api/v2/tenants/default_tenant/databases/default_database"
 COLLECTION_NAME = "psy_knowledge"
 COLLECTION_UUID_BK = None
 
@@ -114,6 +114,8 @@ def main():
             fail += 1
 
     logger.info("导入完成！成功: %d, 失败: %d", success, fail)
+
+
 
 
 if __name__ == "__main__":

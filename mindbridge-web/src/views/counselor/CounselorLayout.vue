@@ -15,6 +15,7 @@ import {
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import { getCommunicationUnreadCount } from "@/api/communication";
+import { getFeedbackUnreadCount } from "@/api/feedback";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -28,14 +29,14 @@ const displayName = computed(() => userStore.username || "疏导师");
 
 /** 人工跟进菜单未读回复角标 */
 const counselorUnread = ref(0);
+const feedbackUnread = ref(0);
 let unreadTimer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshUnread() {
   try {
-    const res = await getCommunicationUnreadCount();
-    if (res.code === 200 && res.data) {
-      counselorUnread.value = res.data.count;
-    }
+    const [commRes, feedbackRes] = await Promise.all([getCommunicationUnreadCount(), getFeedbackUnreadCount()]);
+    if (commRes.code === 200 && commRes.data) counselorUnread.value = commRes.data.count;
+    if (feedbackRes.code === 200 && feedbackRes.data) feedbackUnread.value = feedbackRes.data.count;
   } catch {
     // 拦截器已提示
   }
@@ -46,7 +47,7 @@ const menuItems = [
   { path: "/counselor/home", icon: Bell, label: "预警工作台", disabled: false },
   { path: "/counselor/session", icon: ChatLineRound, label: "脱敏会话查看", disabled: false },
   { path: "/counselor/followup", icon: Files, label: "人工跟进", disabled: false },
-  { path: "/counselor/annotation", icon: Collection, label: "案例标注反馈", disabled: true },
+  { path: "/counselor/feedback", icon: Collection, label: "案例标注反馈", disabled: false },
   { path: "/counselor/stats", icon: DataAnalysis, label: "个人工作统计", disabled: true },
 ];
 
@@ -185,13 +186,15 @@ onUnmounted(() => {
               <el-icon><component :is="item.icon" /></el-icon>
               <template #title>
                 <span class="menu-label-row">
-                  <span>{{ item.label }}</span>
-                  <el-badge
+                  <span class="menu-label-text">{{ item.label }}</span>
+                  <span
                     v-if="item.path === '/counselor/followup' && counselorUnread > 0"
-                    :value="counselorUnread"
-                    type="danger"
-                    class="menu-badge"
-                  />
+                    class="menu-unread-badge"
+                  >{{ counselorUnread > 99 ? '99+' : counselorUnread }}</span>
+                  <span
+                    v-if="item.path === '/counselor/feedback' && feedbackUnread > 0"
+                    class="menu-unread-badge"
+                  >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>
                 </span>
                 <el-tag v-if="item.disabled" size="small" type="info" class="dev-tag">开发中</el-tag>
               </template>
@@ -379,13 +382,35 @@ onUnmounted(() => {
 }
 
 .menu-label-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  gap: 8px;
 }
 
-.menu-badge {
-  transform: scale(0.9);
+.menu-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-unread-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #f56c6c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(245, 108, 108, 0.28);
 }
 
 .dev-tag {

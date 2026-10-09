@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+ # -*- coding: utf-8 -*-
 """
 MindBridge 嵌入向量服务
 ==========================
@@ -229,7 +229,6 @@ def _query_url_fallback():
 def chroma_not_ready_message():
     return ("Chroma 知识库未就绪（服务未启动或连接失败）。"
             "请先启动 Chroma: chroma run --host 0.0.0.0 --port 8000，然后重启本服务。")
-
 
 # ============ 启动时初始化 ============
 if not ensure_collection():

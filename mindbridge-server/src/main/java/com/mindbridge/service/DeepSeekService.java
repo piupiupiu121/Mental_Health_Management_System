@@ -30,7 +30,8 @@ public class DeepSeekService {
 
     private static final Logger log = LoggerFactory.getLogger(DeepSeekService.class);
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    @Autowired
+    private RestTemplate restTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // ========== System Prompt predefined map ==========

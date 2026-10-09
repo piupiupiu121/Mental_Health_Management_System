@@ -39,7 +39,7 @@ public class RAGService {
             if (collectionUuid != null) {
                 return collectionUuid;
             }
-            String listUrl = ragProperties.getChromaUrl() + "/api/v1/collections";
+            String listUrl = ragProperties.getChromaUrl() + "/api/v2/collections";
             log.info("[RAG] 获取集合列表：{}", listUrl);
             try {
                 ResponseEntity<String> resp = restTemplate.getForEntity(listUrl, String.class);

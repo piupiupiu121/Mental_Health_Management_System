@@ -23,8 +23,9 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8081',
         changeOrigin: true,
-        // 流式接口可能长时间推送，代理超时设为 5 分钟
-        timeout: 300000,
+        // SSE 有心跳保活；代理超时放宽到 10 分钟
+        timeout: 900000,
+        proxyTimeout: 900000,
       },
       // WebSocket（在线沟通 STOMP）代理到后端
       '/ws': {

@@ -14,7 +14,7 @@ query_payload = {
     "n_results": 3
 }
 resp2 = requests.post(
-    "http://localhost:8000/api/v1/collections/psy_knowledge/query",
+    "http://localhost:8000/api/v2/collections/psy_knowledge/query",
     json=query_payload
 )
 if resp2.status_code == 200:

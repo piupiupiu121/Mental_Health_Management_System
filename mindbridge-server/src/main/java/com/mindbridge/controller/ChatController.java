@@ -23,6 +23,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -50,6 +54,14 @@ public class ChatController {
     private ConversationMessageMapper messageMapper;
 
     private static final Logger log = LoggerFactory.getLogger(ChatController.class);
+
+    /** 专用于 SSE 心跳，防止 AI 思考期间连接因长时间无数据被代理或浏览器断开。 */
+    private static final ScheduledExecutorService SSE_HEARTBEAT_EXECUTOR =
+            Executors.newScheduledThreadPool(2, runnable -> {
+                Thread thread = new Thread(runnable, "mindbridge-sse-heartbeat");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     // ========== 公共方法 ==========
 
@@ -364,9 +376,32 @@ public class ChatController {
 
         // 客户端断开 / 出错 / 超时标记：用于逐字循环中提前终止无意义的发送
         AtomicBoolean disconnected = new AtomicBoolean(false);
-        emitter.onCompletion(() -> disconnected.set(true));
-        emitter.onError(e -> disconnected.set(true));
-        emitter.onTimeout(() -> disconnected.set(true));
+        AtomicBoolean streamFinished = new AtomicBoolean(false);
+        emitter.onCompletion(() -> {
+            disconnected.set(true);
+            streamFinished.set(true);
+        });
+        emitter.onError(e -> {
+            disconnected.set(true);
+            streamFinished.set(true);
+        });
+        emitter.onTimeout(() -> {
+            disconnected.set(true);
+            streamFinished.set(true);
+        });
+
+        ScheduledFuture<?> heartbeatFuture = SSE_HEARTBEAT_EXECUTOR.scheduleAtFixedRate(() -> {
+            if (disconnected.get() || streamFinished.get()) {
+                return;
+            }
+            try {
+                emitter.send(SseEmitter.event()
+                        .name("heartbeat")
+                        .data(Map.of("heartbeat", true), MediaType.APPLICATION_JSON));
+            } catch (Exception e) {
+                disconnected.set(true);
+            }
+        }, 0, 15, TimeUnit.SECONDS);
 
         // 异步线程：使用同步 chat 方法获取完整回复，然后逐字发送
         new Thread(() -> {
@@ -441,8 +476,12 @@ public class ChatController {
                     emitter.send(SseEmitter.event().data("[ERROR] " + friendly));
                 } catch (Exception ignored) {}
                 try {
-                    emitter.completeWithError(e);
+                    // 已经以 SSE 格式返回错误，不能再触发 /error 派发，否则会转换为 JSON 并产生二次异常。
+                    emitter.complete();
                 } catch (Exception ignored) {}
+            } finally {
+                streamFinished.set(true);
+                heartbeatFuture.cancel(true);
             }
         }).start();
 

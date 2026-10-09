@@ -22,9 +22,6 @@ interface ApiResponse<T = unknown> {
 const request: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   timeout: 15000,
-  headers: {
-    "Content-Type": "application/json;charset=utf-8",
-  },
 });
 
 /** 请求拦截器：自动携带 JWT Token */

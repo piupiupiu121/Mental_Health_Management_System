@@ -20,6 +20,7 @@ const router = createRouter({
       { path: "assessment/history/:scaleType", name: "AssessmentHistory", component: () => import("@/views/user/AssessmentHistoryView.vue"), meta: { title: "测评历史 - MindBridge" } },
       { path: "trends", name: "UserTrends", component: () => import("@/views/user/TrendsView.vue"), meta: { title: "历史趋势 - MindBridge" } },
       { path: "contact", name: "UserContact", component: () => import("@/views/user/ContactCenterView.vue"), meta: { title: "疏导师沟通 - MindBridge" } },
+      { path: "feedback", name: "UserCaseFeedback", component: () => import("@/views/user/CaseFeedbackView.vue"), meta: { title: "案例反馈 - MindBridge" } },
 { path: "profile", name: "UserProfile", component: () => import("@/views/user/ProfileView.vue"), meta: { title: "个人中心 - MindBridge" } },
       { path: "change-password", name: "UserChangePassword", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "修改密码 - MindBridge" } },
       { path: "", redirect: "home" },
@@ -29,6 +30,7 @@ const router = createRouter({
       { path: "home", name: "CounselorHome", component: () => import("@/views/counselor/AlertWorkbench.vue"), meta: { title: "预警工作台 - MindBridge" } },
       { path: "session/:id", name: "CounselorSession", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
       { path: "followup", name: "CounselorFollowUp", component: () => import("@/views/counselor/FollowUpWorkbench.vue"), meta: { title: "人工跟进 - MindBridge" } },
+      { path: "feedback", name: "CounselorCaseFeedback", component: () => import("@/views/counselor/FeedbackWorkbench.vue"), meta: { title: "案例标注反馈 - MindBridge" } },
 { path: "session", name: "CounselorSessionList", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
       { path: "", redirect: "home" },
     ]},
@@ -40,7 +42,7 @@ const DEFAULT_TITLE = "MindBridge 心灵桥梁";
 /** 根据角色返回其对应端首页 */
 function roleHome(role: string): string {
   if (role === "counselor") return "/counselor/home";
-  if (role === "admin") return "/admin";
+  if (role === "admin") return "/counselor/home";
   return "/user/home";
 }
 
@@ -85,7 +87,8 @@ router.beforeEach((to, _from, next) => {
     }
     // 角色守卫：来访者端仅 user 可进，疏导师端仅 counselor 可进
     const requiredRole = to.meta.role as string | undefined;
-    if (requiredRole && userStore.role !== requiredRole) {
+    const adminAccessingCounselor = requiredRole === "counselor" && userStore.role === "admin";
+    if (requiredRole && userStore.role !== requiredRole && !adminAccessingCounselor) {
       next(roleHome(userStore.role || "user"));
       return;
     }

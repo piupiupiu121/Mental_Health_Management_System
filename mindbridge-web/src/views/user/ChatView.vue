@@ -304,12 +304,12 @@ async function handleSend() {
   const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "";
   const abortController = new AbortController();
 
-  // 120 秒超时保护：超时后主动中断连接并提示用户
-  const STREAM_TIMEOUT_MS = 120_000;
+  // 15 分钟兜底超时；服务端会持续发送心跳，避免 AI 思考期间被误判为空闲连接
+  const STREAM_TIMEOUT_MS = 15 * 60_000;
   const streamTimeout = setTimeout(() => {
     streamAborted = true;
     abortController.abort();
-    console.error("[Chat] 流式请求超时 120s");
+    console.error("[Chat] 流式请求超时 15min");
   }, STREAM_TIMEOUT_MS);
 
   /** 统一结束加载状态 */
@@ -337,7 +337,6 @@ async function handleSend() {
     signal: abortController.signal,
   })
     .then(async (response) => {
-      clearTimeout(streamTimeout);
 
       if (!response.ok) {
         const errText = await response.text().catch(() => "");
@@ -387,6 +386,7 @@ async function handleSend() {
               typingText.value = "";
               fullText = "";
               hasReceivedDelta = false;
+              clearTimeout(streamTimeout);
               finishLoading();
               nextTick(() => scrollToBottom(true));
               // 正常结束后主动释放响应流，避免后续请求受前一连接影响。

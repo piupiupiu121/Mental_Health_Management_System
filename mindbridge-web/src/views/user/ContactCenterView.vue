@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import { ChatLineRound, ArrowRight } from "@element-plus/icons-vue";
 import { getMyCommunicationThreads } from "@/api/communication";
 import type { CommunicationThread } from "@/api/communication";
 import CommunicationChat from "@/components/communication/CommunicationChat.vue";
 
+const router = useRouter();
 const loading = ref(false);
 const threads = ref<CommunicationThread[]>([]);
 const selected = ref<CommunicationThread | null>(null);
@@ -101,6 +103,11 @@ onUnmounted(() => {
 
       <!-- 聊天区 -->
       <div class="chat-area">
+        <div v-if="selected" class="feedback-entry">
+          <el-button type="primary" plain @click="router.push({ path: '/user/feedback', query: { alertId: selected.alertId } })">
+            查看或提交案例反馈
+          </el-button>
+        </div>
         <CommunicationChat
           v-if="selected"
           :key="selected.alertId"
@@ -222,6 +229,11 @@ onUnmounted(() => {
 .thread-time {
   font-size: 11px;
   color: #c0c4cc;
+}
+
+.feedback-entry {
+  padding: 0 0 10px;
+  text-align: right;
 }
 
 .chat-area {

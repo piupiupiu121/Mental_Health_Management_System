@@ -27,3 +27,6 @@ Thumbs.db
 application.yml
 # 本地模型文件（体积大，不入库）
 mindbridge-Chroma/models/
+
+# 案例反馈私有附件
+**/private_feedback_uploads/

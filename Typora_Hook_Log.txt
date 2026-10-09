@@ -1,0 +1,12 @@
+[2026/9/16 13:37:50] [Log] [IPC] .invoke("document.noOtherWindow") args: []
+------------------
+[2026/9/16 13:37:50] [Log] [IPC] .handle("document.noOtherWindow") result: true
+------------------
+[2026/9/16 13:37:57] [Log] [IPC] .invoke("document.setLastSync") args: [-1]
+------------------
+[2026/9/16 13:37:57] [Log] [IPC] .handle("document.setLastSync") result: 
+------------------
+[2026/9/16 13:37:57] [Log] [IPC] .invoke("app.onCloseWin") args: [null]
+------------------
+[2026/9/16 13:37:57] [Log] [IPC] .handle("app.onCloseWin") result: 
+------------------
