@@ -153,4 +153,54 @@ public class RAGService {
     public List<String> retrieve(String query) {
         return retrieve(query, ragProperties.getTopK());
     }
+    /** 新增或更新一条知识库向量，返回 Chroma 向量ID。 */
+    public String upsertKnowledge(Long docId, String title, String content, String category,
+                                  String tags, String source, String oldEmbeddingId) {
+        if (content == null || content.trim().isEmpty()) {
+            throw new IllegalArgumentException("知识内容不能为空");
+        }
+        List<Float> embedding = embed(title == null ? content : title + "\n" + content);
+        String uuid = getCollectionUuid(ragProperties.getChromaCollection());
+        if (oldEmbeddingId != null && !oldEmbeddingId.isBlank()) {
+            deleteKnowledge(oldEmbeddingId, uuid);
+        }
+        String chromaId = UUID.randomUUID().toString();
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("doc_id", String.valueOf(docId));
+        metadata.put("title", title);
+        metadata.put("category", category);
+        metadata.put("tags", tags);
+        metadata.put("source", source);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("ids", Collections.singletonList(chromaId));
+        payload.put("embeddings", Collections.singletonList(embedding));
+        payload.put("documents", Collections.singletonList(content));
+        payload.put("metadatas", Collections.singletonList(metadata));
+        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + uuid + "/add";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST,
+                    new HttpEntity<>(payload, headers), String.class);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                throw new RuntimeException("Chroma 写入失败: " + response.getStatusCode());
+            }
+            return chromaId;
+        } catch (Exception e) {
+            log.error("[RAG] 写入知识库失败: docId={}", docId, e);
+            throw new RuntimeException("知识库向量同步失败: " + e.getMessage(), e);
+        }
+    }
+
+    private void deleteKnowledge(String chromaId, String collectionUuid) {
+        String url = ragProperties.getChromaUrl() + "/api/v1/collections/" + collectionUuid + "/delete";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        Map<String, Object> body = Collections.singletonMap("ids", Collections.singletonList(chromaId));
+        try {
+            restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
+        } catch (Exception e) {
+            log.warn("[RAG] 删除旧向量失败，继续写入新向量: {}", chromaId);
+        }
+    }
 }

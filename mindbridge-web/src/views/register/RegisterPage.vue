@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -128,10 +128,10 @@ async function handleRegister() {
       <div class="logo-area">
         <div class="logo-icon">
           <svg width="48" height="48" viewBox="0 0 56 56" fill="none">
-            <circle cx="28" cy="28" r="26" fill="#7DCEA0" opacity="0.15" />
-            <circle cx="28" cy="28" r="18" fill="#6C9BCF" opacity="0.2" />
-            <path d="M28 12 L28 20 M28 36 L28 44 M16 28 L24 28 M32 28 L40 28" stroke="#7DCEA0" stroke-width="2.5" stroke-linecap="round" opacity="0.5" />
-            <circle cx="28" cy="28" r="6" fill="#7DCEA0" />
+            <circle cx="28" cy="28" r="26" fill="var(--mb-secondary)" opacity="0.15" />
+            <circle cx="28" cy="28" r="18" fill="var(--mb-primary)" opacity="0.2" />
+            <path d="M28 12 L28 20 M28 36 L28 44 M16 28 L24 28 M32 28 L40 28" stroke="var(--mb-secondary)" stroke-width="2.5" stroke-linecap="round" opacity="0.5" />
+            <circle cx="28" cy="28" r="6" fill="var(--mb-secondary)" />
             <circle cx="28" cy="28" r="3" fill="white" />
           </svg>
         </div>
@@ -246,7 +246,7 @@ async function handleRegister() {
   max-width: 100%;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-radius: 16px;
+  border-radius: var(--mb-radius-lg);
   padding: 36px 36px 28px;
   box-shadow:
     0 8px 32px rgba(108, 155, 207, 0.12),
@@ -272,7 +272,7 @@ async function handleRegister() {
 .logo-title {
   font-size: 24px;
   font-weight: 700;
-  color: #4a7fb5;
+  color: var(--mb-primary-dark);
   letter-spacing: 2px;
   margin-bottom: 2px;
 }
@@ -305,7 +305,7 @@ async function handleRegister() {
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px #6C9BCF inset;
+  box-shadow: 0 0 0 2px var(--mb-primary) inset;
 }
 
 .code-row {
@@ -322,7 +322,7 @@ async function handleRegister() {
 .code-btn {
   flex-shrink: 0;
   border-radius: 8px;
-  background: linear-gradient(135deg, #7DCEA0 0%, #6C9BCF 100%);
+  background: linear-gradient(135deg, var(--mb-secondary) 0%, var(--mb-primary) 100%);
   color: white;
   border: none;
   font-size: 13px;
@@ -349,7 +349,7 @@ async function handleRegister() {
   font-size: 16px;
   letter-spacing: 4px;
   height: 44px;
-  background: linear-gradient(135deg, #6C9BCF 0%, #7DCEA0 100%);
+  background: linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-secondary) 100%);
   border: none;
   transition: opacity 0.2s, transform 0.1s;
 }
@@ -370,14 +370,14 @@ async function handleRegister() {
 }
 
 .login-link a {
-  color: #6C9BCF;
+  color: var(--mb-primary);
   text-decoration: none;
   font-weight: 500;
   margin-left: 2px;
 }
 
 .login-link a:hover {
-  color: #4a7fb5;
+  color: var(--mb-primary-dark);
   text-decoration: underline;
 }
 </style>

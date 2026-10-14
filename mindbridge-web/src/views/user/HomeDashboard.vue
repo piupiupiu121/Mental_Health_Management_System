@@ -1,8 +1,8 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, nextTick, onUnmounted } from "vue";
 import { useRouter, onBeforeRouteUpdate } from "vue-router";
 import { useUserStore } from "@/stores/user";
-import { ChatDotRound, EditPen, Document, Calendar, Sunny, WarningFilled, ArrowRight } from "@element-plus/icons-vue";
+import { ChatDotRound, EditPen, Document, Calendar, Sunny, WarningFilled } from "@element-plus/icons-vue";
 import { ElMessageBox, ElMessage } from "element-plus";
 import * as echarts from "echarts";
 import request from "@/api/index";
@@ -268,6 +268,15 @@ onUnmounted(() => {
       </div>
     </section>
 
+    <section class="safety-banner" @click="showEmergency">
+      <div class="safety-icon"><el-icon :size="23"><WarningFilled /></el-icon></div>
+      <div class="safety-copy">
+        <strong>如果此刻有伤害自己的想法，请立即寻求专业帮助</strong>
+        <span>平台提供 24 小时心理援助热线与危机干预指引</span>
+      </div>
+      <el-button type="danger" round plain>查看援助方式</el-button>
+    </section>
+
     <!-- ===== 核心功能三卡片 ===== -->
     <section class="feature-cards">
       <div
@@ -331,11 +340,7 @@ onUnmounted(() => {
           <p class="tip-text">{{ todayTip }}</p>
         </div>
       </div>
-      <div class="emergency-card" @click="showEmergency">
-        <el-icon :size="22" color="#fff"><WarningFilled /></el-icon>
-        <span>我需要专业帮助</span>
-        <el-icon :size="16" color="rgba(255,255,255,0.7)"><ArrowRight /></el-icon>
-      </div>
+
     </section>
   </div>
 </template>
@@ -585,4 +590,72 @@ onUnmounted(() => {
     flex-direction: column;
   }
 }
-</style>
+
+.safety-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px solid rgba(217, 92, 92, 0.22);
+  border-radius: var(--mb-radius-lg);
+  background: linear-gradient(135deg, #fff7f7, #fffdf8);
+  box-shadow: var(--mb-shadow-sm);
+  cursor: pointer;
+}
+
+.safety-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  color: var(--mb-danger);
+  background: rgba(217, 92, 92, 0.12);
+}
+
+.safety-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.safety-copy strong {
+  display: block;
+  color: var(--mb-text);
+  font-size: 14px;
+}
+
+.safety-copy span {
+  display: block;
+  margin-top: 4px;
+  color: var(--mb-text-muted);
+  font-size: 12px;
+}
+
+.feature-card,
+.data-card {
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-lg);
+  box-shadow: var(--mb-shadow-sm);
+}
+
+.feature-card:hover {
+  box-shadow: var(--mb-shadow);
+}
+
+.bottom-section {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 768px) {
+  .safety-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .safety-banner .el-button {
+    width: 100%;
+  }
+}</style>

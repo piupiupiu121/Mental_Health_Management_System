@@ -38,8 +38,8 @@ public class User {
     /** 昵称 */
     private String nickname;
 
-    /** 状态：active / inactive */
-    private String status;
+    /** 状态：1启用 / 0禁用 */
+    private Integer status;
 
     /** 最后登录时间 */
     private LocalDateTime lastLoginTime;

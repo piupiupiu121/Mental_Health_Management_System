@@ -70,6 +70,7 @@ public class AssessmentServiceImpl extends ServiceImpl<AssessmentQuestionMapper,
     public List<AssessmentQuestion> getQuestions(String scaleType) {
         LambdaQueryWrapper<AssessmentQuestion> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(AssessmentQuestion::getScaleType, scaleType)
+                .eq(AssessmentQuestion::getStatus, 1)
                 .orderByAsc(AssessmentQuestion::getQuestionNo);
         return this.list(wrapper);
     }

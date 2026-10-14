@@ -17,3 +17,6 @@ SELECT TABLE_NAME, AUTO_INCREMENT
 FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME IN ('emotion_checkin', 'psychological_assessment');
+
+ALTER TABLE `assessment_question` AUTO_INCREMENT = (SELECT MAX(id) + 1 FROM `assessment_question`);
+ALTER TABLE `knowledge_base` AUTO_INCREMENT = (SELECT MAX(id) + 1 FROM `knowledge_base`);

@@ -1,0 +1,2 @@
+.page{max-width:1440px;margin:0 auto}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:15px}.page-head h2{margin:0}.filter-card{margin-bottom:14px}.filters{display:flex;gap:10px;flex-wrap:wrap}.pager{display:flex;justify-content:flex-end;padding-top:14px}.account-cell{display:flex;align-items:center;gap:9px}.metric{color:#4f89c4}.score{color:#cf8a34;font-weight:700}.password-box{margin-top:18px;padding:15px;background:#fffaf1;text-align:center;font-weight:700}

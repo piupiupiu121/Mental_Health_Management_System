@@ -1,9 +1,8 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick, computed, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useUserStore } from "@/stores/user";
 import {
-  EditPen, Document, ChatDotRound, Clock, Search, Sunny, Moon, Cloudy, Lightning, Close,
+  EditPen, Document, ChatDotRound, Clock, Search, Sunny,
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import * as echarts from "echarts";
@@ -11,7 +10,6 @@ import { fetchTimeline, fetchTrendStats, fetchDailyMood, fetchDailyChats, fetchM
 import type { TimelineItem, TimelineParams, TrendStats } from "@/api/trends";
 
 const router = useRouter();
-const userStore = useUserStore();
 
 // =====      =====
 const days = ref(30);
@@ -79,7 +77,7 @@ async function loadCharts() {
     ]);
     if (moodRes.code === 200 && Array.isArray(moodRes.data)) dailyMoodData.value = moodRes.data;
     if (chatRes.code === 200 && Array.isArray(chatRes.data)) dailyChatData.value = chatRes.data;
-    if (compareRes.code === 200 && compareRes.data) monthlyCompareData.value = compareRes.data as any;
+    if (compareRes.code === 200 && compareRes.data) monthlyCompareData.value = compareRes.data as { currentMonth: Array<{ type: string; count: number }>; lastMonth: Array<{ type: string; count: number }> };
     nextTick(() => initCharts());
   } catch { /* ignore */ }
 }
@@ -125,7 +123,7 @@ function initCharts() {
     const chatCountData = allDates.map((d) => chatMap.get(d) ?? null);
 
     chartDualAxis.setOption({
-      tooltip: { trigger: "axis", formatter: function(params: any) { let s = "<b>" + params[0].axisValue + "</b><br/>"; params.forEach(function(p: any) { s += p.marker + " " + p.seriesName + ": " + (p.value ?? "无数据") + "<br/>"; }); return s; } },
+      tooltip: { trigger: "axis", formatter: function(params: Array<{ axisValue: string; marker: string; seriesName: string; value?: number | null }>) { let s = "<b>" + params[0].axisValue + "</b><br/>"; params.forEach(function(p) { s += p.marker + " " + p.seriesName + ": " + (p.value ?? "无数据") + "<br/>"; }); return s; } },
       legend: { data: ["情绪强度", "AI对话次数"], bottom: 0, icon: "circle", itemWidth: 8, itemHeight: 8 },
       grid: { left: 44, right: 44, top: 12, bottom: 36 },
       xAxis: {
@@ -173,8 +171,8 @@ function initCharts() {
 
     const types = ["happy", "calm", "sad", "anxious", "angry", "tired"];
     const labels = types.map(function(t) {
-      var m = { happy: "快乐", calm: "平静", sad: "难过", anxious: "焦虑", angry: "生气", tired: "疲惫" };
-      return m[t] || t;
+      const labelMap: Record<string, string> = { happy: "快乐", calm: "平静", sad: "难过", anxious: "焦虑", angry: "生气", tired: "疲惫" };
+      return labelMap[t] || t;
     });
     const curData = monthlyCompareData.value?.currentMonth || [];
     const lastData = monthlyCompareData.value?.lastMonth || [];
@@ -394,8 +392,8 @@ const groupedItems = computed(() => {
 .trends-page { max-width: 900px; margin: 0 auto; padding-bottom: 40px; }
 
 .page-header { margin-bottom: 20px; }
-.page-title { font-size: 26px; font-weight: 700; color: #2c3e50; margin: 0 0 6px; }
-.page-desc { font-size: 15px; color: #8a9aac; margin: 0; }
+.page-title { font-size: 26px; font-weight: 700; color: var(--mb-text); margin: 0 0 6px; }
+.page-desc { font-size: 15px; color: var(--mb-text-muted); margin: 0; }
 
 /*     */
 .filter-bar {
@@ -403,12 +401,12 @@ const groupedItems = computed(() => {
   padding: 12px 16px; background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(108,155,207,0.06);
 }
 .filter-group { display: flex; align-items: center; gap: 8px; }
-.filter-label { font-size: 13px; color: #606266; white-space: nowrap; font-weight: 500; }
+.filter-label { font-size: 13px; color: var(--mb-text-secondary); white-space: nowrap; font-weight: 500; }
 .filter-select { width: 110px; }
-.type-tabs { display: flex; gap: 4px; background: #f5f7fa; border-radius: 8px; padding: 3px; }
+.type-tabs { display: flex; gap: 4px; background: var(--mb-bg); border-radius: 8px; padding: 3px; }
 .type-tab {
   display: flex; align-items: center; gap: 4px; padding: 5px 10px; border: none; border-radius: 6px;
-  font-size: 13px; color: #606266; background: transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  font-size: 13px; color: var(--mb-text-secondary); background: transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap;
 }
 .type-tab:hover { color: #6c9bcf; }
 .type-tab.active { color: #fff; background: #6c9bcf; box-shadow: 0 2px 6px rgba(108,155,207,0.3); }
@@ -416,7 +414,7 @@ const groupedItems = computed(() => {
 /*      */
 .loading-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 80px 20px; color: #909399; gap: 14px;
+  padding: 80px 20px; color: var(--mb-text-muted); gap: 14px;
 }
 .loading-icon { animation: spin 2s linear infinite; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -432,15 +430,15 @@ const groupedItems = computed(() => {
   border-radius: 12px; flex-shrink: 0;
 }
 .stat-body { display: flex; flex-direction: column; }
-.stat-value { font-size: 24px; font-weight: 700; color: #2c3e50; line-height: 1.2; }
-.stat-label { font-size: 12px; color: #8a9aac; margin-top: 2px; }
+.stat-value { font-size: 24px; font-weight: 700; color: var(--mb-text); line-height: 1.2; }
+.stat-label { font-size: 12px; color: var(--mb-text-muted); margin-top: 2px; }
 
 /*     */
 .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
 .chart-card {
   background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(108,155,207,0.06);
 }
-.chart-title { font-size: 14px; font-weight: 600; color: #303133; margin: 0 0 10px; }
+.chart-title { font-size: 14px; font-weight: 600; color: var(--mb-text); margin: 0 0 10px; }
 .chart-container { width: 100%; height: 200px; }
 .chart-empty {
   display: flex; align-items: center; justify-content: center; height: 200px;
@@ -449,21 +447,21 @@ const groupedItems = computed(() => {
 
 /*     */
 .timeline-section { margin-top: 4px; }
-.section-title { font-size: 16px; font-weight: 600; color: #303133; margin: 0 0 14px; }
+.section-title { font-size: 16px; font-weight: 600; color: var(--mb-text); margin: 0 0 14px; }
 
 /*     */
 .empty-state {
   text-align: center; padding: 40px 20px; background: #fff; border-radius: 12px;
   box-shadow: 0 2px 8px rgba(108,155,207,0.06);
 }
-.empty-title { font-size: 18px; font-weight: 600; color: #303133; margin: 12px 0 6px; }
-.empty-text { font-size: 14px; color: #909399; line-height: 1.8; margin: 0; }
+.empty-title { font-size: 18px; font-weight: 600; color: var(--mb-text); margin: 12px 0 6px; }
+.empty-text { font-size: 14px; color: var(--mb-text-muted); line-height: 1.8; margin: 0; }
 
 /*     */
 .timeline-group { margin-bottom: 6px; }
 .date-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .date-line { flex: 1; height: 1px; background: linear-gradient(to right, transparent, #dcdfe6, transparent); }
-.date-label { font-size: 14px; font-weight: 600; color: #606266; white-space: nowrap; }
+.date-label { font-size: 14px; font-weight: 600; color: var(--mb-text-secondary); white-space: nowrap; }
 .timeline-items { position: relative; padding-left: 30px; }
 .timeline-item { display: flex; gap: 14px; margin-bottom: 2px; }
 .timeline-dot-wrapper {
@@ -482,16 +480,16 @@ const groupedItems = computed(() => {
 }
 .timeline-card:hover { box-shadow: 0 4px 16px rgba(108,155,207,0.10); transform: translateX(2px); }
 .card-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.card-time { display: flex; align-items: center; gap: 3px; font-size: 12px; color: #909399; margin-right: auto; }
-.card-title { font-size: 14px; font-weight: 600; color: #303133; margin: 0 0 3px; }
-.card-summary { font-size: 13px; color: #8a9aac; margin: 0; line-height: 1.5; }
+.card-time { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--mb-text-muted); margin-right: auto; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--mb-text); margin: 0 0 3px; }
+.card-summary { font-size: 13px; color: var(--mb-text-muted); margin: 0; line-height: 1.5; }
 .card-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f2f5; }
 .detail-content { display: flex; flex-direction: column; gap: 8px; }
 .diary-text {
-  font-size: 13px; color: #606266; line-height: 1.7; margin: 0;
+  font-size: 13px; color: var(--mb-text-secondary); line-height: 1.7; margin: 0;
   background: #fafbfc; padding: 10px; border-radius: 8px;
 }
-.interpretation-text { font-size: 13px; color: #606266; line-height: 1.6; margin: 0; }
+.interpretation-text { font-size: 13px; color: var(--mb-text-secondary); line-height: 1.6; margin: 0; }
 
 /*      */
 .expand-enter-active, .expand-leave-active { transition: all 0.25s ease; overflow: hidden; }
@@ -500,7 +498,7 @@ const groupedItems = computed(() => {
 
 /*    */
 .load-more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 0; }
-.end-text { display: flex; align-items: center; gap: 10px; color: #909399; font-size: 13px; }
+.end-text { display: flex; align-items: center; gap: 10px; color: var(--mb-text-muted); font-size: 13px; }
 .end-line { width: 60px; height: 1px; background: #dcdfe6; }
 
 /*     */

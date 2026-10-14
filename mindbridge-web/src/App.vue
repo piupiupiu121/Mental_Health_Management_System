@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { useUserStore } from "@/stores/user";
 
 // 页面加载时尝试恢复登录状态

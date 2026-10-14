@@ -56,12 +56,32 @@ public class DataInitializer implements ApplicationRunner {
             return;
         }
         try {
+            seedAdmin();
             seedCounselor();
             seedDemoAlerts();
             linkDemoSessions();
         } catch (Exception e) {
             log.warn("[数据初始化] 演示数据初始化失败（不影响启动）: {}", e.getMessage());
         }
+    }
+
+    /**
+     * 创建开发环境管理员测试账号：admin / admin123
+     */
+    private void seedAdmin() {
+        User admin = findUserByUsername("admin");
+        if (admin != null) {
+            log.info("[数据初始化] 管理员测试账号已存在: username=admin, id={}", admin.getUserId());
+            return;
+        }
+        admin = new User();
+        admin.setUsername("admin");
+        admin.setPassword(passwordEncoder.encode("admin123"));
+        admin.setNickname("系统管理员");
+        admin.setRole("admin");
+        admin.setStatus(1);
+        userMapper.insert(admin);
+        log.info("[数据初始化] 已创建管理员测试账号: username=admin, password=admin123, id={}", admin.getUserId());
     }
 
     /**
@@ -78,7 +98,7 @@ public class DataInitializer implements ApplicationRunner {
         counselor.setPassword(passwordEncoder.encode("counselor123"));
         counselor.setNickname("测试疏导师");
         counselor.setRole("counselor");
-        counselor.setStatus("active");
+        counselor.setStatus(1);
         userMapper.insert(counselor);
         log.info("[数据初始化] 已创建疏导师测试账号: username=counselor, password=counselor123, id={}", counselor.getUserId());
     }
@@ -103,7 +123,7 @@ public class DataInitializer implements ApplicationRunner {
                 visitor.setPassword(passwordEncoder.encode("visitor123"));
                 visitor.setNickname("演示来访者" + (i + 1));
                 visitor.setRole("user");
-                visitor.setStatus("active");
+                visitor.setStatus(1);
                 userMapper.insert(visitor);
             }
             visitorIds[i] = visitor.getUserId();

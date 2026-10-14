@@ -145,13 +145,13 @@ onUnmounted(() => {
 .page-title {
   font-size: 22px;
   font-weight: 700;
-  color: #303133;
+  color: var(--mb-text);
   margin: 0;
 }
 
 .page-subtitle {
   font-size: 13px;
-  color: #909399;
+  color: var(--mb-text-muted);
   margin: 0;
 }
 
@@ -204,7 +204,7 @@ onUnmounted(() => {
 .thread-name {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--mb-text);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -213,7 +213,7 @@ onUnmounted(() => {
 
 .thread-preview {
   font-size: 13px;
-  color: #909399;
+  color: var(--mb-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -251,19 +251,19 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #909399;
+  color: var(--mb-text-muted);
   text-align: center;
 }
 
 .chat-placeholder h3 {
-  color: #303133;
+  color: var(--mb-text);
   margin: 14px 0 6px;
   font-size: 16px;
 }
 
 .chat-placeholder p {
   font-size: 13px;
-  color: #909399;
+  color: var(--mb-text-muted);
   margin: 0 0 14px;
 }
 

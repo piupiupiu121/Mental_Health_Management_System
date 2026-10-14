@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import * as echarts from "echarts";
 import request from "@/api/index";
 
 const router = useRouter();
 const route = useRoute();
 
+interface AssessmentRecord {
+  id: number;
+  scaleType: string;
+  totalScore: number;
+  scoreDetail?: string;
+  interpretation: string;
+  riskLevel: string;
+  completionTime?: number;
+  createTime: string;
+}
 const recordId = ref<number>(Number(route.params.id));
-const record = ref<any>(null);
+const record = ref<AssessmentRecord | null>(null);
 const loading = ref(false);
 let chartRef: echarts.ECharts | null = null;
 
@@ -62,7 +72,6 @@ function initGauge() {
 
   const total = record.value.totalScore || 0;
   const maxScore = record.value.scaleType === "PHQ-9" ? 27 : 21;
-  const ratio = total / maxScore;
 
   const option: echarts.EChartsOption = {
     series: [
@@ -101,6 +110,42 @@ function initGauge() {
 }
 
 const meta = computed(() => RISK_META[record.value?.riskLevel || "normal"] || RISK_META.normal);
+
+const actionPlan = computed(() => {
+  const level = record.value?.riskLevel || "normal";
+  if (level === "severe" || level === "moderately-severe") {
+    return [
+      { title: "尽快联系专业人员", desc: "建议预约心理科、精神科或当地心理援助机构进行进一步评估。" },
+      { title: "不要独自承受", desc: "把感受告诉可信任的人，避免长时间独处。" },
+      { title: "如有紧急危险", desc: "立即拨打 120、110 或前往就近医院急诊。" },
+    ];
+  }
+  if (level === "moderate") {
+    return [
+      { title: "安排一次专业咨询", desc: "当前结果提示症状已影响生活，建议寻求心理咨询师或医生帮助。" },
+      { title: "持续记录情绪变化", desc: "连续记录睡眠、情绪和压力事件，便于后续评估。" },
+      { title: "保持规律作息", desc: "优先保证睡眠、饮食和适度运动。" },
+    ];
+  }
+  return [
+    { title: "继续观察情绪变化", desc: "保持规律记录，关注情绪是否持续超过两周。" },
+    { title: "使用日常调节方法", desc: "可以尝试呼吸训练、正念、运动和与可信任的人交流。" },
+    { title: "必要时再次测评", desc: "如症状加重或影响生活，请及时寻求专业帮助。" },
+  ];
+});
+
+function showHelp() {
+  ElMessageBox.alert(
+    `<div style="text-align:left;line-height:2">
+      <p>全国心理援助热线：<strong>400-161-9995</strong></p>
+      <p>北京心理危机研究与干预中心：<strong>010-82951332</strong></p>
+      <p>生命热线：<strong>400-821-1215</strong></p>
+      <p style="font-size:13px;color:#909399;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
+    </div>`,
+    "专业帮助",
+    { dangerouslyUseHTMLString: true, confirmButtonText: "我知道了" }
+  );
+}
 
 onMounted(() => {
   fetchRecord().then(() => {
@@ -141,6 +186,11 @@ onMounted(() => {
         <div class="interpretation-card">
           <p class="interpretation-label">测评解读</p>
           <p class="interpretation-text">{{ record.interpretation }}</p>
+        </div>
+
+        <div class="action-plan">
+          <div class="action-plan-head"><h3>下一步建议</h3><el-button v-if="record.riskLevel === 'moderate' || record.riskLevel === 'moderately-severe' || record.riskLevel === 'severe'" type="danger" plain round @click="showHelp">查看专业帮助</el-button></div>
+          <div class="action-grid"><div v-for="(item, index) in actionPlan" :key="item.title" class="action-item"><span>{{ index + 1 }}</span><div><strong>{{ item.title }}</strong><p>{{ item.desc }}</p></div></div></div>
         </div>
 
         <!-- 基本信息 -->
@@ -298,4 +348,61 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 }
-</style>
+
+.action-plan {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-lg);
+  background: #fff;
+}
+
+.action-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.action-plan-head h3 {
+  margin: 0;
+  color: var(--mb-text);
+  font-size: 16px;
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.action-item {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--mb-radius);
+  background: var(--mb-bg);
+}
+
+.action-item > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--mb-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.action-item strong { color: var(--mb-text); font-size: 13px; }
+.action-item p { margin: 5px 0 0; color: var(--mb-text-secondary); font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 680px) {
+  .action-plan-head { align-items: flex-start; flex-direction: column; }
+  .action-grid { grid-template-columns: 1fr; }
+}</style>

@@ -129,6 +129,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new RuntimeException("账号或密码错误");
         }
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new RuntimeException("账号已禁用，请联系管理员");
+        }
 
         // 4. 生成 JWT Token
         String token = jwtUtil.generateToken(user.getUserId(), user.getUsername(), user.getRole());
@@ -172,6 +175,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setPhone(request.getPhone());
         user.setEmail(request.getEmail());
         user.setRole("user");
+        user.setStatus(1);
 
         this.save(user);
 
@@ -358,7 +362,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     public void deactivateAccount(Long userId) {
         User user = new User();
         user.setUserId(userId);
-        user.setStatus("inactive");
+        user.setStatus(0);
         this.updateById(user);
     }
 

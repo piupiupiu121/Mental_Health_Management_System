@@ -5,6 +5,7 @@ import { ElMessage } from "element-plus";
 import { User, Lock } from "@element-plus/icons-vue";
 import { getCaptcha } from "@/api/user";
 import { useUserStore } from "@/stores/user";
+import { getRoleHome } from "@/config/roles";
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -65,13 +66,6 @@ function validateForm(): boolean {
   return true;
 }
 
-/** 根据角色返回对应端首页 */
-function roleHomePath(role: string): string {
-  if (role === "counselor") return "/counselor/home";
-  if (role === "admin") return "/admin";
-  return "/user/home";
-}
-
 /**
  * 提交登录：
  * 1. 先做本地表单校验（空字段直接拦截）
@@ -104,7 +98,7 @@ async function handleLogin() {
     if (redirect && redirect.startsWith("/")) {
       router.push(redirect);
     } else {
-      router.push(roleHomePath(userStore.role));
+      router.push(getRoleHome(userStore.role));
     }
   } catch {
     refreshCaptcha();
@@ -126,10 +120,10 @@ onMounted(() => {
       <div class="logo-area">
         <div class="logo-icon">
           <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-            <circle cx="28" cy="28" r="26" fill="#6C9BCF" opacity="0.15" />
-            <circle cx="28" cy="28" r="18" fill="#7DCEA0" opacity="0.25" />
-            <path d="M28 14 L28 22 M28 34 L28 42 M18 28 L24 28 M32 28 L38 28" stroke="#6C9BCF" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
-            <circle cx="28" cy="28" r="6" fill="#6C9BCF" />
+            <circle cx="28" cy="28" r="26" fill="var(--mb-primary)" opacity="0.15" />
+            <circle cx="28" cy="28" r="18" fill="var(--mb-secondary)" opacity="0.25" />
+            <path d="M28 14 L28 22 M28 34 L28 42 M18 28 L24 28 M32 28 L38 28" stroke="var(--mb-primary)" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
+            <circle cx="28" cy="28" r="6" fill="var(--mb-primary)" />
             <circle cx="28" cy="28" r="3" fill="white" />
           </svg>
         </div>
@@ -139,6 +133,7 @@ onMounted(() => {
 
       <!-- 温暖话语 -->
       <p class="tagline">每一次倾诉，都值得被聆听</p>
+      <p class="role-hint">同一入口，系统将根据账号角色进入用户端、疏导师端或管理端</p>
 
       <!-- 登录表单 -->
       <el-form
@@ -226,7 +221,7 @@ onMounted(() => {
   max-width: 100%;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-radius: 16px;
+  border-radius: var(--mb-radius-lg);
   padding: 40px 36px 32px;
   box-shadow:
     0 8px 32px rgba(108, 155, 207, 0.12),
@@ -252,7 +247,7 @@ onMounted(() => {
 .logo-title {
   font-size: 28px;
   font-weight: 700;
-  color: #4a7fb5;
+  color: var(--mb-primary-dark);
   letter-spacing: 2px;
   margin-bottom: 4px;
 }
@@ -266,7 +261,7 @@ onMounted(() => {
 .tagline {
   text-align: center;
   font-size: 14px;
-  color: #7DCEA0;
+  color: var(--mb-secondary);
   margin: 16px 0 28px;
   padding: 10px 0;
   border-top: 1px solid #eef3f7;
@@ -296,7 +291,7 @@ onMounted(() => {
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px #6C9BCF inset;
+  box-shadow: 0 0 0 2px var(--mb-primary) inset;
 }
 
 .captcha-row {
@@ -330,7 +325,7 @@ onMounted(() => {
   font-size: 16px;
   letter-spacing: 4px;
   height: 44px;
-  background: linear-gradient(135deg, #6C9BCF 0%, #7DCEA0 100%);
+  background: linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-secondary) 100%);
   border: none;
   transition: opacity 0.2s, transform 0.1s;
 }
@@ -351,14 +346,21 @@ onMounted(() => {
 }
 
 .register-link a {
-  color: #6C9BCF;
+  color: var(--mb-primary);
   text-decoration: none;
   font-weight: 500;
   margin-left: 2px;
 }
 
 .register-link a:hover {
-  color: #4a7fb5;
+  color: var(--mb-primary-dark);
   text-decoration: underline;
 }
-</style>
+
+.role-hint {
+  margin: -4px 0 18px;
+  color: var(--mb-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}</style>

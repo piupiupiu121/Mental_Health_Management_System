@@ -67,6 +67,7 @@ const actionConfig: Record<string, { label: string; tag: string }> = {
   RETURN_VISIT: { label: "回访", tag: "success" },
   ESCALATION: { label: "转介升级", tag: "danger" },
   CLOSE: { label: "结案", tag: "info" },
+  IGNORE: { label: "平台忽略", tag: "info" },
 };
 
 const tabs = [
@@ -258,11 +259,6 @@ async function submitClose() {
   }
 }
 
-function resetFilters() {
-  activeTab.value = "all";
-  loadCases();
-}
-
 onMounted(() => {
   loadCases(true);
   pollTimer = setInterval(() => loadCases(true), POLL_INTERVAL);
@@ -281,6 +277,15 @@ onUnmounted(() => {
         <p class="page-subtitle">已接警案例的处理闭环：跟进、回访、转介升级与结案</p>
       </div>
       <el-button :icon="Refresh" @click="loadCases()">刷新</el-button>
+    </div>
+
+    <div v-if="summary.due > 0 || summary.unread > 0" class="followup-attention">
+      <el-icon :size="20"><Bell /></el-icon>
+      <div>
+        <strong>当前有 {{ summary.due }} 个回访待办，{{ summary.unread }} 条新回复</strong>
+        <span>建议先处理已逾期回访，再回复来访者消息。</span>
+      </div>
+      <el-button type="warning" round plain @click="activeTab = 'due'">查看待办</el-button>
     </div>
 
     <!-- 统计 -->
@@ -677,4 +682,25 @@ onUnmounted(() => {
     grid-template-columns: repeat(2, 1fr);
   }
 }
-</style>
+
+.followup-attention {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(217, 154, 69, 0.24);
+  border-radius: var(--mb-radius-lg);
+  color: var(--mb-warning);
+  background: #fffbf3;
+  box-shadow: var(--mb-shadow-sm);
+}
+
+.followup-attention div { flex: 1; min-width: 0; }
+.followup-attention strong { display: block; color: var(--mb-text); font-size: 14px; }
+.followup-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+
+@media (max-width: 768px) {
+  .followup-attention { align-items: flex-start; flex-wrap: wrap; }
+  .followup-attention .el-button { width: 100%; }
+}</style>

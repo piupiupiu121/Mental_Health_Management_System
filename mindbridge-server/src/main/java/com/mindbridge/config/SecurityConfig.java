@@ -50,10 +50,14 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 // 放行登录注册等公开接口
                 .requestMatchers(PERMIT_ALL_PATHS).permitAll()
+                // 管理端：仅管理员可访问（RBAC）
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // 预警模块：仅心理疏导师 / 数据管理员可访问（RBAC）
                 .requestMatchers("/api/alert/**").hasAnyRole("COUNSELOR", "ADMIN")
                 // 人工跟进模块：仅心理疏导师 / 数据管理员可访问（RBAC）
                 .requestMatchers("/api/followup/**").hasAnyRole("COUNSELOR", "ADMIN")
+                // 个人工作统计：仅心理疏导师 / 数据管理员可访问（RBAC）
+                .requestMatchers("/api/work-statistics", "/api/work-statistics/**").hasAnyRole("COUNSELOR", "ADMIN")
                 // 其余接口需要认证
                 .anyRequest().authenticated()
             )

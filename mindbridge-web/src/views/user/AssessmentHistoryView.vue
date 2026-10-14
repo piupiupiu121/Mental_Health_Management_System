@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick, onUnmounted } from "vue";
+import { ref, onMounted, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import * as echarts from "echarts";
 import { getHistory } from "@/api/assessment";
-import request from "@/api/index";
 
 const router = useRouter();
 const route = useRoute();
 
+interface AssessmentRecord {
+  id: number;
+  scaleType: string;
+  createTime: string;
+  totalScore: number;
+  riskLevel: string;
+  interpretation?: string;
+  completionTime?: number;
+}
 const scaleType = ref<string>(String(route.params.scaleType || "PHQ-9"));
-const records = ref<any[]>([]);
-const selectedRecord = ref<any>(null);
+const records = ref<AssessmentRecord[]>([]);
+const selectedRecord = ref<AssessmentRecord | null>(null);
 const loading = ref(false);
 let chartLine: echarts.ECharts | null = null;
 
@@ -36,7 +44,7 @@ async function fetchHistory() {
   }
 }
 
-function selectRecord(record: any) {
+function selectRecord(record: AssessmentRecord) {
   selectedRecord.value = record;
   nextTick(() => initLineChart());
 }
@@ -45,7 +53,7 @@ function goBack() {
   router.push("/user/assessment");
 }
 
-function goResult(record: any) {
+function goResult(record: AssessmentRecord) {
   router.push("/user/assessment/result/" + record.id);
 }
 
@@ -155,13 +163,13 @@ onMounted(() => {
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--mb-text);
   margin: 0;
 }
 
 .loading-card, .empty-card {
   background: rgba(255, 255, 255, 0.92);
-  border-radius: 16px;
+  border-radius: var(--mb-radius-lg);
   padding: 60px 28px;
   text-align: center;
 }
@@ -185,7 +193,7 @@ onMounted(() => {
 /* ===== 折线图 ===== */
 .chart-card {
   background: rgba(255, 255, 255, 0.92);
-  border-radius: 16px;
+  border-radius: var(--mb-radius-lg);
   padding: 24px 24px 16px;
   box-shadow: 0 2px 12px rgba(108, 155, 207, 0.06);
   margin-bottom: 20px;
@@ -194,7 +202,7 @@ onMounted(() => {
 .chart-title {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--mb-text);
   margin: 0 0 12px;
 }
 
@@ -234,7 +242,7 @@ onMounted(() => {
 
 .record-date {
   font-size: 14px;
-  color: #8a9aac;
+  color: var(--mb-text-muted);
   display: block;
   margin-bottom: 4px;
 }
@@ -253,7 +261,7 @@ onMounted(() => {
   font-size: 12px;
   padding: 3px 10px;
   border-radius: 12px;
-  color: #8a9aac;
+  color: var(--mb-text-muted);
   background: #f0f2f5;
 }
 

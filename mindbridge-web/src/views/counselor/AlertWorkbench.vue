@@ -120,6 +120,12 @@ async function refreshAll(notifyNew = false) {
   await Promise.all([fetchList(notifyNew), fetchStats()]);
 }
 
+function focusHighRisk() {
+  statusFilter.value = "pending";
+  riskFilter.value = "high";
+  fetchList(false);
+}
+
 // ===== 交互 =====
 /** 接警 */
 async function handleClaim(row: AlertItem) {
@@ -198,6 +204,15 @@ onUnmounted(() => {
           <div class="stat-label">{{ card.label }}</div>
         </div>
       </div>
+    </div>
+
+    <div v-if="stats.highRisk > 0" class="triage-banner">
+      <div class="triage-icon"><el-icon :size="22"><WarningFilled /></el-icon></div>
+      <div class="triage-copy">
+        <strong>当前有 {{ stats.highRisk }} 条高风险预警需要优先关注</strong>
+        <span>建议先处理未接警的高风险案例，再处理中低风险任务。</span>
+      </div>
+      <el-button type="danger" round plain @click="focusHighRisk">查看高风险</el-button>
     </div>
 
     <!-- 筛选区 -->
@@ -434,4 +449,36 @@ onUnmounted(() => {
     justify-content: flex-start;
   }
 }
-</style>
+
+.triage-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 15px 17px;
+  border: 1px solid rgba(217, 92, 92, 0.22);
+  border-radius: var(--mb-radius-lg);
+  background: linear-gradient(135deg, #fff7f7, #fffdfa);
+  box-shadow: var(--mb-shadow-sm);
+}
+
+.triage-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  color: var(--mb-danger);
+  background: rgba(217, 92, 92, 0.12);
+}
+
+.triage-copy { flex: 1; min-width: 0; }
+.triage-copy strong { display: block; color: var(--mb-text); font-size: 14px; }
+.triage-copy span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+
+@media (max-width: 768px) {
+  .triage-banner { align-items: flex-start; flex-wrap: wrap; }
+  .triage-banner .el-button { width: 100%; }
+}</style>

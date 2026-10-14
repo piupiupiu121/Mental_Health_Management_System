@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { Paperclip, Refresh, Search, Switch } from "@element-plus/icons-vue";
+import { Bell, Paperclip, Refresh, Search, Switch } from "@element-plus/icons-vue";
 import {
   downloadFeedbackAttachment,
   getCounselorOptions,
@@ -137,6 +137,12 @@ onMounted(loadAll);
       <div><h2>案例标注反馈</h2><p>查看用户评分、匿名沟通、标记处理并追踪转派记录</p></div>
       <el-button :icon="Refresh" @click="loadAll">刷新</el-button>
     </div>
+    <div v-if="stats.pending > 0" class="feedback-attention">
+      <el-icon :size="20"><Bell /></el-icon>
+      <div><strong>当前有 {{ stats.pending }} 条待处理反馈</strong><span>优先查看低分反馈和用户补充内容。</span></div>
+      <el-button type="warning" round plain @click="filters.status = 'pending'; loadAll()">查看待处理</el-button>
+    </div>
+
     <div class="stat-grid">
       <el-card shadow="never"><span>全部反馈</span><strong>{{ stats.total }}</strong></el-card>
       <el-card shadow="never"><span>待处理</span><strong class="warning">{{ stats.pending }}</strong></el-card>
@@ -217,4 +223,24 @@ onMounted(loadAll);
 
 <style scoped>
 .feedback-workbench{max-width:1320px;margin:0 auto}.page-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.page-head h2{margin:0}.page-head p{margin:6px 0 0;color:#909399;font-size:13px}.stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}.stat-grid :deep(.el-card__body){display:flex;flex-direction:column;gap:6px}.stat-grid span{font-size:13px;color:#909399}.stat-grid strong{font-size:24px;color:#303133}.stat-grid .warning{color:#e6a23c}.stat-grid .success{color:#67c23a}.filter-card{margin-bottom:14px}.filter-card :deep(.el-card__body){display:flex;gap:10px;flex-wrap:wrap}.detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.detail-head div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rating-summary{display:flex;gap:12px;margin:14px 0;color:#606266}.comment-box{background:#f7f9fb;padding:10px;border-radius:8px;white-space:pre-wrap}.message-list{max-height:340px;overflow:auto;margin-top:12px}.message{margin-bottom:12px}.message.user{text-align:left}.message.counselor,.message.admin{text-align:right}.message-meta{font-size:12px;color:#909399}.message-bubble{display:inline-block;text-align:left;background:#f4f7fa;border-radius:10px;padding:8px 12px;max-width:80%;white-space:pre-wrap}.message.user .message-bubble{background:#f4f7fa}.message.counselor .message-bubble,.message.admin .message-bubble{background:#e8f4fd}.message.system{text-align:center}.message.system .message-bubble{font-size:12px;background:#fafafa}.attachment-list{display:flex;flex-direction:column;gap:4px;margin-top:5px}.attachment-list button{border:0;background:transparent;color:#6c9bcf;text-align:left;cursor:pointer;padding:0}.reply-box{border-top:1px solid #ebeef5;padding-top:12px}.reply-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.file-picker{display:inline-flex;gap:5px;align-items:center;border:1px dashed #a9c6e2;color:#6c9bcf;border-radius:8px;padding:7px 10px;cursor:pointer}.file-picker input{display:none}.file-chip{background:#f5f7fa;padding:5px 8px;border-radius:6px;font-size:12px}.locked-tip{text-align:center;color:#909399;padding:12px}@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
-</style>
+
+.feedback-attention {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(217, 154, 69, 0.24);
+  border-radius: var(--mb-radius-lg);
+  color: var(--mb-warning);
+  background: #fffbf3;
+}
+
+.feedback-attention div { flex: 1; min-width: 0; }
+.feedback-attention strong { display: block; color: var(--mb-text); font-size: 14px; }
+.feedback-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+
+@media (max-width: 768px) {
+  .feedback-attention { align-items: flex-start; flex-wrap: wrap; }
+  .feedback-attention .el-button { width: 100%; }
+}</style>

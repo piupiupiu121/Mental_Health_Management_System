@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
 import { SCALES, getLatestAssessment } from "@/api/assessment";
 import { WarningFilled } from "@element-plus/icons-vue";
 
 const router = useRouter();
 
+interface LatestAssessment {
+  scaleType: string;
+  createTime: string;
+  totalScore?: number;
+  riskLevel?: string;
+}
 interface ScaleItem {
   scaleType: string;
   name: string;
@@ -16,7 +21,7 @@ interface ScaleItem {
 }
 
 const scales = ref<ScaleItem[]>(SCALES);
-const latestRecord = ref<any>(null);
+const latestRecord = ref<LatestAssessment | null>(null);
 const loading = ref(false);
 
 const REVIEW_DAYS = 14;
@@ -29,12 +34,6 @@ function goToHistory(scaleType: string) {
   router.push("/user/assessment/history/" + scaleType);
 }
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString("zh-CN", {
-    year: "numeric", month: "long", day: "numeric",
-    timeZone: "Asia/Shanghai",
-  });
-}
 
 async function fetchLatest() {
   loading.value = true;
@@ -113,7 +112,7 @@ onMounted(() => {
 
 <style scoped>
 .assessment-list-page {
-  max-width: 760px;
+  max-width: 900px;
   margin: 0 auto;
 }
 
@@ -124,13 +123,13 @@ onMounted(() => {
 .page-title {
   font-size: 26px;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--mb-text);
   margin: 0 0 4px;
 }
 
 .page-subtitle {
   font-size: 14px;
-  color: #8a9aac;
+  color: var(--mb-text-muted);
   margin: 0;
 }
 
@@ -142,7 +141,7 @@ onMounted(() => {
   padding: 14px 18px;
   border-radius: 12px;
   background: rgba(108, 155, 207, 0.08);
-  color: #6c9bcf;
+  color: var(--mb-primary);
   font-size: 14px;
   margin-bottom: 24px;
   flex-wrap: wrap;
@@ -191,7 +190,7 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: linear-gradient(135deg, var(--mb-primary), var(--mb-secondary));
   letter-spacing: 0.5px;
 }
 
@@ -203,20 +202,20 @@ onMounted(() => {
 .scale-name {
   font-size: 20px;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--mb-text);
   margin: 0 0 8px;
 }
 
 .scale-desc {
   font-size: 14px;
-  color: #606266;
+  color: var(--mb-text-secondary);
   line-height: 1.7;
   margin: 0 0 8px;
 }
 
 .scale-target {
   font-size: 13px;
-  color: #8a9aac;
+  color: var(--mb-text-muted);
   margin: 0 0 20px;
 }
 
@@ -232,7 +231,7 @@ onMounted(() => {
   font-size: 15px;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+  background: linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-secondary) 100%);
   border: none;
 }
 
@@ -245,13 +244,13 @@ onMounted(() => {
   height: 44px;
   border-radius: 22px;
   font-size: 14px;
-  color: #6c9bcf;
-  border: 1.5px solid #6c9bcf;
+  color: var(--mb-primary);
+  border: 1.5px solid var(--mb-primary);
 }
 
 .history-btn:hover {
   color: #fff;
-  background: #6c9bcf;
+  background: var(--mb-primary);
 }
 
 @media (max-width: 480px) {

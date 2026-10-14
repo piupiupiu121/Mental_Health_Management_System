@@ -11,6 +11,7 @@ import {
   ArrowDown,
   Check,
   Delete,
+  WarningFilled,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import { useRoute } from "vue-router";
@@ -19,6 +20,20 @@ import type { ChatSession, ChatMessage } from "@/api/chat";
 
 const userStore = useUserStore();
 const route = useRoute();
+
+function showEmergency() {
+  ElMessageBox.alert(
+    `<div style="text-align:left;line-height:2">
+      <p style="font-weight:600;color:#d95c5c;">如果你正处于危机中，请立即联系专业人员：</p>
+      <p>全国心理援助热线：<strong>400-161-9995</strong></p>
+      <p>北京心理危机研究与干预中心：<strong>010-82951332</strong></p>
+      <p>生命热线：<strong>400-821-1215</strong></p>
+      <p style="font-size:13px;color:#909399;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
+    </div>`,
+    "紧急帮助",
+    { dangerouslyUseHTMLString: true, confirmButtonText: "我知道了" }
+  );
+}
 
 /* ===== 响应式状态 ===== */
 
@@ -369,7 +384,7 @@ async function handleSend() {
 
             const dataPrefix = "data:";
             if (!trimmed.startsWith(dataPrefix)) continue;
-            let raw = trimmed.substring(dataPrefix.length).trim();
+            const raw = trimmed.substring(dataPrefix.length).trim();
 
             // ---- 命令事件 ----
             if (raw === "[DONE]") {
@@ -738,6 +753,12 @@ watch(
               结束会话
             </button>
           </div>
+        </div>
+
+        <div class="chat-safety-tip">
+          <el-icon :size="16"><WarningFilled /></el-icon>
+          <span>如果此刻有伤害自己的想法，请立即寻求专业帮助。</span>
+          <button type="button" @click="showEmergency">查看援助方式</button>
         </div>
 
         <!-- 对话消息区 -->
@@ -1657,4 +1678,39 @@ watch(
     font-size: 15px;
   }
 }
-</style>
+
+.chat-safety-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  color: #9a645d;
+  background: #fff7f5;
+  border-bottom: 1px solid rgba(217, 92, 92, 0.16);
+  font-size: 12px;
+}
+
+.chat-safety-tip button {
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid rgba(217, 92, 92, 0.28);
+  border-radius: 999px;
+  color: var(--mb-danger);
+  background: #fff;
+  cursor: pointer;
+}
+
+.chat-safety-tip button:hover {
+  background: rgba(217, 92, 92, 0.06);
+}
+
+@media (max-width: 768px) {
+  .chat-safety-tip {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .chat-safety-tip button {
+    margin-left: 24px;
+  }
+}</style>

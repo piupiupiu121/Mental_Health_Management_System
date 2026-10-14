@@ -12,6 +12,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import com.mindbridge.entity.User;
+import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.util.JwtUtil;
 
 import java.io.IOException;
@@ -28,6 +30,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Autowired
+    private UserMapper userMapper;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -37,14 +42,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = extractToken(request);
 
         if (StringUtils.hasText(token) && jwtUtil.validateToken(token)) {
-            // 解析 Token 中的用户信息
-            String username = jwtUtil.getUsernameFromToken(token);
-            String role = jwtUtil.getRoleFromToken(token);
+            // 状态和角色以数据库为准，确保禁用账号、角色变更可以立即生效
+            Long userId = jwtUtil.getUserIdFromToken(token);
+            User user = userId == null ? null : userMapper.selectById(userId);
+            if (user != null && Integer.valueOf(1).equals(user.getStatus())) {
+                String username = user.getUsername();
+                String role = user.getRole();
 
-            // 创建认证对象并设置到 SecurityContext
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(username, null, Collections.singletonList(() -> "ROLE_" + role.toUpperCase(java.util.Locale.ROOT)));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                // 创建认证对象并设置到 SecurityContext
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(username, null, Collections.singletonList(() -> "ROLE_" + role.toUpperCase(java.util.Locale.ROOT)));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            }
         }
 
         filterChain.doFilter(request, response);

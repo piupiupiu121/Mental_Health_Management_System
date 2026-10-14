@@ -30,6 +30,9 @@ public class AssessmentQuestion {
     /** 维度 */
     private String dimension;
 
+    /** 状态：1启用 / 0停用 */
+    private Integer status;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 }

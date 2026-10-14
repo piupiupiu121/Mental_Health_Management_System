@@ -42,13 +42,13 @@ async function refreshUnread() {
   }
 }
 
-/** 侧边栏菜单项（未开发模块置灰） */
+/** 侧边栏菜单项 */
 const menuItems = [
   { path: "/counselor/home", icon: Bell, label: "预警工作台", disabled: false },
   { path: "/counselor/session", icon: ChatLineRound, label: "脱敏会话查看", disabled: false },
   { path: "/counselor/followup", icon: Files, label: "人工跟进", disabled: false },
   { path: "/counselor/feedback", icon: Collection, label: "案例标注反馈", disabled: false },
-  { path: "/counselor/stats", icon: DataAnalysis, label: "个人工作统计", disabled: true },
+  { path: "/counselor/stats", icon: DataAnalysis, label: "个人工作统计", disabled: false },
 ];
 
 const activeMenu = computed(() => router.currentRoute.value.path);
@@ -114,7 +114,7 @@ onUnmounted(() => {
       <!-- ===== 顶部导航栏 ===== -->
       <el-header class="layout-header">
         <div class="header-left">
-          <button class="collapse-btn" @click="toggleCollapse" :title="isCollapse ? '展开侧栏' : '收起侧栏'">
+          <button class="collapse-btn" aria-label="展开或收起侧边栏" @click="toggleCollapse" :title="isCollapse ? '展开侧栏' : '收起侧栏'">
             <el-icon :size="20">
               <Fold v-if="!isCollapse || isMobile" />
               <Expand v-else />
@@ -214,7 +214,7 @@ onUnmounted(() => {
 .layout-wrapper {
   height: 100vh;
   overflow: hidden;
-  background: #f5f7fa;
+  background: var(--mb-bg);
 }
 
 .layout-container {
@@ -242,7 +242,7 @@ onUnmounted(() => {
   justify-content: space-between;
   height: 60px;
   padding: 0 20px;
-  background: #fff;
+  background: var(--mb-card);
   border-bottom: 1px solid rgba(108, 155, 207, 0.08);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
   z-index: 100;
@@ -270,7 +270,7 @@ onUnmounted(() => {
 
 .collapse-btn:hover {
   background: rgba(108, 155, 207, 0.08);
-  color: #6c9bcf;
+  color: var(--mb-primary);
 }
 
 .logo-area {
@@ -283,7 +283,7 @@ onUnmounted(() => {
 .logo-text {
   font-size: 17px;
   font-weight: 700;
-  color: #4a7fb5;
+  color: var(--mb-primary-dark);
   letter-spacing: 1px;
 }
 
@@ -314,7 +314,7 @@ onUnmounted(() => {
 }
 
 .user-avatar {
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: linear-gradient(135deg, var(--mb-primary), var(--mb-secondary));
   flex-shrink: 0;
 }
 
@@ -367,12 +367,12 @@ onUnmounted(() => {
 
 .sidebar-menu .el-menu-item:hover {
   background: rgba(108, 155, 207, 0.06);
-  color: #6c9bcf;
+  color: var(--mb-primary);
 }
 
 .sidebar-menu .el-menu-item.is-active {
-  background: rgba(108, 155, 207, 0.10);
-  color: #6c9bcf;
+  background: rgba(79, 137, 196, 0.11);
+  color: var(--mb-primary);
   font-weight: 600;
 }
 
@@ -420,7 +420,7 @@ onUnmounted(() => {
 
 .layout-main {
   padding: 24px;
-  background: #f5f7fa;
+  background: var(--mb-bg);
   overflow-y: auto;
 }
 

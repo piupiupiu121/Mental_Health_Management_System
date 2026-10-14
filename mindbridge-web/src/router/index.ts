@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import HomeView from "@/views/home/HomeView.vue";
 import { useUserStore } from "@/stores/user";
+import { getRoleHome } from "@/config/roles";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -31,8 +32,22 @@ const router = createRouter({
       { path: "session/:id", name: "CounselorSession", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
       { path: "followup", name: "CounselorFollowUp", component: () => import("@/views/counselor/FollowUpWorkbench.vue"), meta: { title: "人工跟进 - MindBridge" } },
       { path: "feedback", name: "CounselorCaseFeedback", component: () => import("@/views/counselor/FeedbackWorkbench.vue"), meta: { title: "案例标注反馈 - MindBridge" } },
+      { path: "stats", name: "CounselorWorkStatistics", component: () => import("@/views/counselor/WorkStatistics.vue"), meta: { title: "个人工作统计 - MindBridge" } },
 { path: "session", name: "CounselorSessionList", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
       { path: "", redirect: "home" },
+    ]},
+    // ===== 管理端 =====
+    { path: "/admin", component: () => import("@/views/admin/AdminLayout.vue"), meta: { requiresAuth: true, role: "admin" }, children: [
+      { path: "dashboard", name: "AdminDashboard", component: () => import("@/views/admin/AdminDashboard.vue"), meta: { title: "管理总览 - MindBridge" } },
+      { path: "users", name: "AdminUsers", component: () => import("@/views/admin/UserManagement.vue"), meta: { title: "来访者管理 - MindBridge" } },
+      { path: "counselors", name: "AdminCounselors", component: () => import("@/views/admin/CounselorManagement.vue"), meta: { title: "疏导师管理 - MindBridge" } },
+      { path: "alerts", name: "AdminAlerts", component: () => import("@/views/admin/AlertManagement.vue"), meta: { title: "预警监管 - MindBridge" } },
+      { path: "assessment-questions", name: "AdminAssessmentQuestions", component: () => import("@/views/admin/AssessmentManagement.vue"), meta: { title: "测评题库 - MindBridge" } },
+      { path: "knowledge", name: "AdminKnowledge", component: () => import("@/views/admin/KnowledgeManagement.vue"), meta: { title: "知识库 - MindBridge" } },
+      { path: "reports", name: "AdminReports", component: () => import("@/views/admin/ReportsManagement.vue"), meta: { title: "运营报表 - MindBridge" } },
+      { path: "settings", name: "AdminSettings", component: () => import("@/views/admin/SystemSettings.vue"), meta: { title: "系统配置 - MindBridge" } },
+      { path: "logs", name: "AdminOperationLogs", component: () => import("@/views/admin/OperationLog.vue"), meta: { title: "操作日志 - MindBridge" } },
+      { path: "", redirect: "dashboard" },
     ]},
   ],
 });
@@ -41,9 +56,7 @@ const DEFAULT_TITLE = "MindBridge 心灵桥梁";
 
 /** 根据角色返回其对应端首页 */
 function roleHome(role: string): string {
-  if (role === "counselor") return "/counselor/home";
-  if (role === "admin") return "/counselor/home";
-  return "/user/home";
+  return getRoleHome(role);
 }
 
 /**
@@ -87,8 +100,8 @@ router.beforeEach((to, _from, next) => {
     }
     // 角色守卫：来访者端仅 user 可进，疏导师端仅 counselor 可进
     const requiredRole = to.meta.role as string | undefined;
-    const adminAccessingCounselor = requiredRole === "counselor" && userStore.role === "admin";
-    if (requiredRole && userStore.role !== requiredRole && !adminAccessingCounselor) {
+
+    if (requiredRole && userStore.role !== requiredRole) {
       next(roleHome(userStore.role || "user"));
       return;
     }
