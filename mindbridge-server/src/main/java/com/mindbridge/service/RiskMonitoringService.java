@@ -119,7 +119,10 @@ public class RiskMonitoringService {
         record.setUserId(userId);
         record.setSessionId(sessionId);
         record.setMessageId(messageId);
+        record.setSourceType("chat");
+        record.setSourceId(messageId);
         record.setRiskLevel(finalLevel);
+        record.setRiskScore(scoreForLevel(finalLevel));
         record.setStatus("pending");
         record.setTriggerContent(currentContent);
         record.setRiskKeywords(joinKeywords(current.matchedKeywords()));
@@ -137,7 +140,10 @@ public class RiskMonitoringService {
         String originalLevel = existing.getRiskLevel();
 
         existing.setMessageId(messageId);
+        existing.setSourceType("chat");
+        existing.setSourceId(messageId);
         existing.setRiskLevel(finalLevel);
+        existing.setRiskScore(scoreForLevel(finalLevel));
         existing.setTriggerContent(currentContent);
         existing.setRiskKeywords(joinKeywords(current.matchedKeywords()));
         existing.setJudgeBasis(buildJudgeBasis(current, finalLevel, contextLevel,
@@ -146,6 +152,18 @@ public class RiskMonitoringService {
         alertRecordMapper.updateById(existing);
     }
 
+    private int scoreForLevel(String level) {
+        if (RiskWordAnalyzer.HIGH.equals(level)) {
+            return 95;
+        }
+        if (RiskWordAnalyzer.MEDIUM.equals(level)) {
+            return 65;
+        }
+        if (RiskWordAnalyzer.LOW.equals(level)) {
+            return 35;
+        }
+        return 0;
+    }
     private void clearPreviousTrigger(Long previousMessageId, Long currentMessageId) {
         if (previousMessageId == null || Objects.equals(previousMessageId, currentMessageId)) {
             return;

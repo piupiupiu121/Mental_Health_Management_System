@@ -1,0 +1,22 @@
+{
+  "rag_url": "http://127.0.0.1:5000/retrieve",
+  "testset": "rag_recall_testset_200.csv",
+  "test_count": 200,
+  "error_count": 0,
+  "note": "关键词代理指标不等于严格 Recall@K。严格 Recall@K 需要为每条 query 标注相关文档 ID。接口请求失败的题目会记录在 errors 中，计算总体指标时应注意失败题目的影响。",
+  "metrics": {
+    "HitRate@1_keyword_proxy": 0.35,
+    "KeywordCoverage@1_proxy": 0.1262,
+    "SuccessfulQueries@1": 200,
+    "HitRate@3_keyword_proxy": 0.5,
+    "KeywordCoverage@3_proxy": 0.205,
+    "SuccessfulQueries@3": 200,
+    "HitRate@5_keyword_proxy": 0.57,
+    "KeywordCoverage@5_proxy": 0.2442,
+    "SuccessfulQueries@5": 200,
+    "HitRate@10_keyword_proxy": 0.65,
+    "KeywordCoverage@10_proxy": 0.2854,
+    "SuccessfulQueries@10": 200
+  },
+  "errors": []
+}

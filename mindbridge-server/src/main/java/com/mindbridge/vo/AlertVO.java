@@ -15,8 +15,17 @@ public class AlertVO {
     /** 来访者编号（脱敏展示，如 U000123） */
     private String userCode;
 
+    /** 来源类型: chat / emotion_checkin */
+    private String sourceType;
+
+    /** 来源展示名称 */
+    private String sourceLabel;
+
     /** 风险等级: high / medium / low */
     private String riskLevel;
+
+    /** 风险分值 0-100 */
+    private Integer riskScore;
 
     /** 状态: pending / processing / closed / ignored */
     private String status;

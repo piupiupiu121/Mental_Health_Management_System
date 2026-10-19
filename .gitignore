@@ -25,8 +25,26 @@ Thumbs.db
 
 # 环境配置（包含密钥）
 application.yml
+
 # 本地模型文件（体积大，不入库）
 mindbridge-Chroma/models/
 
+# ChromaDB 运行时数据库（体积大，不入库）
+**/chroma.sqlite3
+**/chroma/*.bin
+**/chroma/**/data_level0.bin
+**/chroma/**/header.bin
+**/chroma/**/length.bin
+**/chroma/**/link_lists.bin
+
+# 大型数据集（体积大，不入库）
+PsyQA-main/
+
 # 案例反馈私有附件
 **/private_feedback_uploads/
+
+# 本地构建缓存与临时文件
+.m2repo/
+maven-settings.xml
+hs_err_pid*.log
+docs/requirements_report/assets/chrome_profile/

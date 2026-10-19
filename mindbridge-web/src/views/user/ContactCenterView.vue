@@ -150,7 +150,7 @@ onUnmounted(() => {
 }
 
 .page-subtitle {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mb-text-muted);
   margin: 0;
 }
@@ -171,7 +171,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   background: #fff;
   border-radius: 12px;
-  border: 1px solid rgba(108, 155, 207, 0.10);
+  border: 1px solid rgba(47, 107, 98, 0.10);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
   overflow-y: auto;
   padding: 8px;
@@ -190,8 +190,8 @@ onUnmounted(() => {
 }
 
 .thread-item.active {
-  background: rgba(108, 155, 207, 0.08);
-  border-color: rgba(108, 155, 207, 0.25);
+  background: rgba(47, 107, 98, 0.08);
+  border-color: rgba(47, 107, 98, 0.25);
 }
 
 .thread-top {
@@ -212,7 +212,7 @@ onUnmounted(() => {
 }
 
 .thread-preview {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mb-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -227,8 +227,8 @@ onUnmounted(() => {
 }
 
 .thread-time {
-  font-size: 11px;
-  color: #c0c4cc;
+  font-size: 13px;
+  color: #8a9691;
 }
 
 .feedback-entry {
@@ -246,7 +246,7 @@ onUnmounted(() => {
   min-height: 520px;
   background: #fff;
   border-radius: 12px;
-  border: 1px solid rgba(108, 155, 207, 0.10);
+  border: 1px solid rgba(47, 107, 98, 0.10);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -262,14 +262,14 @@ onUnmounted(() => {
 }
 
 .chat-placeholder p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mb-text-muted);
   margin: 0 0 14px;
 }
 
 .empty-hint {
-  font-size: 12px !important;
-  color: #c0c4cc !important;
+  font-size: 13px !important;
+  color: #8a9691 !important;
 }
 
 @media (max-width: 860px) {
@@ -283,5 +283,16 @@ onUnmounted(() => {
     max-height: 220px;
   }
 }
+
+/* Final visual pass */
+.page-head { align-items: flex-end; padding-bottom: 16px; border-bottom: 1px solid var(--mb-border); }
+.page-title { font-size: 24px; font-weight: 650; letter-spacing: -0.3px; }
+.contact-layout { gap: 12px; }
+.thread-list { border-color: var(--mb-border); background: var(--mb-card); box-shadow: none; }
+.thread-item { border-radius: var(--mb-radius-sm); }
+.thread-item:hover { background: var(--mb-surface-muted); }
+.thread-item.active { border-color: var(--mb-primary); background: var(--mb-primary-soft); box-shadow: inset 3px 0 var(--mb-primary); }
+.thread-time { color: var(--mb-text-muted); }
+.chat-placeholder { border-color: var(--mb-border); background: var(--mb-card); }
 </style>
 

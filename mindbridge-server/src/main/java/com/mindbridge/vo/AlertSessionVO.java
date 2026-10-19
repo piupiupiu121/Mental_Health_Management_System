@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 脱敏会话查看详情 VO
- * 包含预警信息 + 关联会话消息时间线（解密后已脱敏）
+ * 包含预警信息、关联会话或情绪打卡上下文。
  */
 @Data
 public class AlertSessionVO {
@@ -18,8 +18,17 @@ public class AlertSessionVO {
     /** 来访者编号（脱敏展示） */
     private String userCode;
 
+    /** 来源类型: chat / emotion_checkin */
+    private String sourceType;
+
+    /** 来源展示名称 */
+    private String sourceLabel;
+
     /** 风险等级 */
     private String riskLevel;
+
+    /** 风险分值 0-100 */
+    private Integer riskScore;
 
     /** 状态 */
     private String status;
@@ -38,6 +47,15 @@ public class AlertSessionVO {
 
     /** 预警创建时间 */
     private LocalDateTime createTime;
+
+    /** 疏导师质量反馈类型 */
+    private String qualityFeedbackType;
+
+    /** 疏导师质量反馈原因 */
+    private String qualityFeedbackReason;
+
+    /** 情绪打卡上下文（来源为情绪打卡时存在） */
+    private AlertEmotionContextVO emotionContext;
 
     /** 关联会话ID（无则为空） */
     private Long sessionId;

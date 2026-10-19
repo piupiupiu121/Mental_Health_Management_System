@@ -41,14 +41,15 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 let isFirstLoad = true;
 
 /** 风险等级配置 */
-const riskConfig: Record<string, { label: string; tag: string; color: string }> = {
-  high: { label: "高风险", tag: "danger", color: "#F56C6C" },
-  medium: { label: "中风险", tag: "warning", color: "#E6A23C" },
-  low: { label: "低风险", tag: "info", color: "#909399" },
+type StatusTone = "neutral" | "info" | "primary" | "success" | "warning" | "danger";
+const riskConfig: Record<string, { label: string; tag: StatusTone; color: string }> = {
+  high: { label: "高风险", tag: "danger", color: "#b5443e" },
+  medium: { label: "中风险", tag: "warning", color: "#a9773e" },
+  low: { label: "低风险", tag: "info", color: "#6b7973" },
 };
 
 /** 状态配置 */
-const statusConfig: Record<string, { label: string; tag: string }> = {
+const statusConfig: Record<string, { label: string; tag: StatusTone }> = {
   pending: { label: "待处理", tag: "warning" },
   processing: { label: "处理中", tag: "primary" },
   closed: { label: "已结案", tag: "success" },
@@ -57,11 +58,11 @@ const statusConfig: Record<string, { label: string; tag: string }> = {
 
 /** 统计卡片配置 */
 const statCards = computed(() => [
-  { key: "pending", label: "待处理预警", value: stats.value.pending, icon: WarningFilled, color: "#E6A23C", bg: "rgba(230, 162, 60, 0.12)" },
-  { key: "highRisk", label: "高风险未处理", value: stats.value.highRisk, icon: CircleCloseFilled, color: "#F56C6C", bg: "rgba(245, 108, 108, 0.12)" },
-  { key: "todayNew", label: "今日新增", value: stats.value.todayNew, icon: Calendar, color: "#6C9BCF", bg: "rgba(108, 155, 207, 0.12)" },
-  { key: "processing", label: "处理中", value: stats.value.processing, icon: Clock, color: "#A683DA", bg: "rgba(166, 131, 218, 0.12)" },
-  { key: "closed", label: "已结案", value: stats.value.closed, icon: CircleCheckFilled, color: "#7DCEA0", bg: "rgba(125, 206, 160, 0.12)" },
+  { key: "pending", label: "待处理预警", value: stats.value.pending, icon: WarningFilled, color: "#a9773e", bg: "rgba(230, 162, 60, 0.12)" },
+  { key: "highRisk", label: "高风险未处理", value: stats.value.highRisk, icon: CircleCloseFilled, color: "#b5443e", bg: "rgba(181, 68, 62, 0.12)" },
+  { key: "todayNew", label: "今日新增", value: stats.value.todayNew, icon: Calendar, color: "#2f6b62", bg: "rgba(47, 107, 98, 0.12)" },
+  { key: "processing", label: "处理中", value: stats.value.processing, icon: Clock, color: "#c67a52", bg: "rgba(198, 122, 82, 0.12)" },
+  { key: "closed", label: "已结案", value: stats.value.closed, icon: CircleCheckFilled, color: "#4f7f65", bg: "rgba(79, 127, 101, 0.12)" },
 ]);
 
 // ===== 数据加载 =====
@@ -256,9 +257,9 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column label="风险等级" width="100">
           <template #default="{ row }">
-            <el-tag :type="riskConfig[row.riskLevel]?.tag" effect="dark" round>
+            <AppStatusBadge :tone="riskConfig[row.riskLevel]?.tag">
               {{ riskConfig[row.riskLevel]?.label ?? row.riskLevel }}
-            </el-tag>
+            </AppStatusBadge>
           </template>
         </el-table-column>
         <el-table-column prop="triggerContent" label="触发内容摘要" min-width="240" show-overflow-tooltip />
@@ -270,9 +271,9 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="statusConfig[row.status]?.tag" effect="plain">
+            <AppStatusBadge :tone="statusConfig[row.status]?.tag">
               {{ statusConfig[row.status]?.label ?? row.status }}
-            </el-tag>
+            </AppStatusBadge>
           </template>
         </el-table-column>
         <el-table-column label="创建时间" width="160">
@@ -323,13 +324,13 @@ onUnmounted(() => {
 .page-title {
   font-size: 22px;
   font-weight: 700;
-  color: #303133;
+  color: #1f2d2a;
   margin: 0 0 6px;
 }
 
 .page-subtitle {
-  font-size: 13px;
-  color: #909399;
+  font-size: 14px;
+  color: #6b7973;
   margin: 0;
 }
 
@@ -349,7 +350,7 @@ onUnmounted(() => {
   background: #fff;
   border-radius: 16px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-  border: 1px solid rgba(108, 155, 207, 0.08);
+  border: 1px solid rgba(47, 107, 98, 0.08);
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -373,13 +374,13 @@ onUnmounted(() => {
 .stat-value {
   font-size: 26px;
   font-weight: 700;
-  color: #303133;
+  color: #1f2d2a;
   line-height: 1.2;
 }
 
 .stat-label {
-  font-size: 13px;
-  color: #909399;
+  font-size: 14px;
+  color: #6b7973;
   margin-top: 2px;
 }
 
@@ -394,7 +395,7 @@ onUnmounted(() => {
   padding: 14px 18px;
   border-radius: 12px;
   margin-bottom: 16px;
-  border: 1px solid rgba(108, 155, 207, 0.08);
+  border: 1px solid rgba(47, 107, 98, 0.08);
 }
 
 .filter-right {
@@ -409,23 +410,23 @@ onUnmounted(() => {
   background: #fff;
   border-radius: 16px;
   padding: 8px 16px 16px;
-  border: 1px solid rgba(108, 155, 207, 0.08);
+  border: 1px solid rgba(47, 107, 98, 0.08);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
 }
 
 .user-code {
   font-weight: 600;
-  color: #6C9BCF;
+  color: #2f6b62;
   font-family: "Consolas", monospace;
 }
 
 .keyword {
-  color: #F56C6C;
-  font-size: 12px;
+  color: #b5443e;
+  font-size: 13px;
 }
 
 .muted {
-  color: #c0c4cc;
+  color: #8a9691;
 }
 
 /* ===== 响应式 ===== */
@@ -458,7 +459,7 @@ onUnmounted(() => {
   padding: 15px 17px;
   border: 1px solid rgba(217, 92, 92, 0.22);
   border-radius: var(--mb-radius-lg);
-  background: linear-gradient(135deg, #fff7f7, #fffdfa);
+  background: #fbf2ed;
   box-shadow: var(--mb-shadow-sm);
 }
 
@@ -476,7 +477,7 @@ onUnmounted(() => {
 
 .triage-copy { flex: 1; min-width: 0; }
 .triage-copy strong { display: block; color: var(--mb-text); font-size: 14px; }
-.triage-copy span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+.triage-copy span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 13px; }
 
 @media (max-width: 768px) {
   .triage-banner { align-items: flex-start; flex-wrap: wrap; }

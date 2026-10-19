@@ -75,8 +75,8 @@ function initLineChart() {
 
   const option: echarts.EChartsOption = {
     tooltip: { trigger: "axis" },
-    xAxis: { type: "category", data: dates, axisLabel: { color: "#8a9aac", fontSize: 11 } },
-    yAxis: { type: "value", axisLabel: { color: "#8a9aac" }, splitLine: { lineStyle: { color: "#f0f2f5" } } },
+    xAxis: { type: "category", data: dates, axisLabel: { color: "#6b7973", fontSize: 11 } },
+    yAxis: { type: "value", axisLabel: { color: "#6b7973" }, splitLine: { lineStyle: { color: "#e7ebe6" } } },
     series: [
       {
         data: scores,
@@ -84,12 +84,12 @@ function initLineChart() {
         smooth: true,
         symbol: "circle",
         symbolSize: 8,
-        lineStyle: { color: "#6c9bcf", width: 3 },
-        itemStyle: { color: "#6c9bcf" },
+        lineStyle: { color: "#2f6b62", width: 3 },
+        itemStyle: { color: "#2f6b62" },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: "rgba(108, 155, 207, 0.25)" },
-            { offset: 1, color: "rgba(108, 155, 207, 0.02)" },
+            { offset: 0, color: "rgba(47, 107, 98, 0.25)" },
+            { offset: 1, color: "rgba(47, 107, 98, 0.02)" },
           ]),
         },
       },
@@ -176,7 +176,7 @@ onMounted(() => {
 
 .empty-text {
   font-size: 14px;
-  color: #c0c4cc;
+  color: #8a9691;
   margin: 0 0 16px;
 }
 
@@ -186,7 +186,7 @@ onMounted(() => {
   font-size: 14px;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: var(--mb-primary);
   border: none;
 }
 
@@ -195,7 +195,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.92);
   border-radius: var(--mb-radius-lg);
   padding: 24px 24px 16px;
-  box-shadow: 0 2px 12px rgba(108, 155, 207, 0.06);
+  box-shadow: 0 2px 12px rgba(47, 107, 98, 0.06);
   margin-bottom: 20px;
 }
 
@@ -222,7 +222,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.92);
   border-radius: 12px;
   padding: 16px 20px;
-  box-shadow: 0 2px 8px rgba(108, 155, 207, 0.06);
+  box-shadow: 0 2px 8px rgba(47, 107, 98, 0.06);
   border: 2px solid transparent;
   cursor: pointer;
   transition: all 0.2s;
@@ -233,7 +233,7 @@ onMounted(() => {
 
 .record-item:hover,
 .record-item.active {
-  border-color: #6c9bcf;
+  border-color: #2f6b62;
 }
 
 .record-main {
@@ -250,7 +250,7 @@ onMounted(() => {
 .record-score {
   font-size: 20px;
   font-weight: 700;
-  color: #6c9bcf;
+  color: #2f6b62;
 }
 
 .record-meta {
@@ -258,11 +258,11 @@ onMounted(() => {
 }
 
 .record-risk {
-  font-size: 12px;
+  font-size: 13px;
   padding: 3px 10px;
   border-radius: 12px;
   color: var(--mb-text-muted);
-  background: #f0f2f5;
+  background: #e7ebe6;
 }
 
 @media (max-width: 480px) {
@@ -271,4 +271,18 @@ onMounted(() => {
     align-items: flex-start;
   }
 }
+
+/* Final visual pass */
+.history-page { max-width: 820px; }
+.page-header { padding-bottom: 18px; border-bottom: 1px solid var(--mb-border); }
+.page-title { font-size: 22px; font-weight: 650; }
+.loading-card, .empty-card { border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-card); }
+.start-btn { height: 40px; border-radius: var(--mb-radius-sm); background: var(--mb-primary); }
+.start-btn:hover { background: var(--mb-primary-dark); }
+.chart-card { padding: 20px; border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-card); box-shadow: none; }
+.record-list { gap: 8px; }
+.record-item { padding: 14px 16px; border: 1px solid var(--mb-border); border-radius: 8px; background: var(--mb-card); box-shadow: none; }
+.record-item:hover, .record-item.active { border-color: var(--mb-primary); background: var(--mb-primary-soft); }
+.record-score { color: var(--mb-primary); font-size: 18px; }
+.record-risk { border-radius: 4px; background: var(--mb-surface-muted); }
 </style>

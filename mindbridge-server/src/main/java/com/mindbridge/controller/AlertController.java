@@ -1,5 +1,6 @@
 package com.mindbridge.controller;
 
+import com.mindbridge.dto.AlertQualityFeedbackRequest;
 import com.mindbridge.service.AlertService;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.AlertSessionVO;
@@ -7,6 +8,7 @@ import com.mindbridge.vo.AlertStatsVO;
 import com.mindbridge.vo.AlertVO;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -80,6 +82,18 @@ public class AlertController {
         return Result.success(alertService.getSessionDetail(id, requesterId, requesterRole));
     }
 
+    /**
+     * POST /api/alert/{id}/quality-feedback
+     * 接警疏导师提交误报或有效反馈。
+     */
+    @PostMapping("/{id}/quality-feedback")
+    public Result<Void> qualityFeedback(@PathVariable Long id,
+                                        @Valid @RequestBody AlertQualityFeedbackRequest body,
+                                        HttpServletRequest request) {
+        Long counselorId = getCurrentUserId(request);
+        alertService.submitQualityFeedback(id, counselorId, body);
+        return Result.success();
+    }
     /**
      * POST /api/alert/{id}/claim
      * 接警：认领预警到当前疏导师名下

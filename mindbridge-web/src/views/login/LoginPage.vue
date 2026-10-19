@@ -6,6 +6,7 @@ import { User, Lock } from "@element-plus/icons-vue";
 import { getCaptcha } from "@/api/user";
 import { useUserStore } from "@/stores/user";
 import { getRoleHome } from "@/config/roles";
+import AppBrand from "@/components/common/AppBrand.vue";
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -112,255 +113,197 @@ onMounted(() => {
   loadCaptcha();
 });
 </script>
-
 <template>
-  <div class="login-container">
-    <div class="login-card">
-      <!-- Logo 区域 -->
-      <div class="logo-area">
-        <div class="logo-icon">
-          <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-            <circle cx="28" cy="28" r="26" fill="var(--mb-primary)" opacity="0.15" />
-            <circle cx="28" cy="28" r="18" fill="var(--mb-secondary)" opacity="0.25" />
-            <path d="M28 14 L28 22 M28 34 L28 42 M18 28 L24 28 M32 28 L38 28" stroke="var(--mb-primary)" stroke-width="2.5" stroke-linecap="round" opacity="0.6" />
-            <circle cx="28" cy="28" r="6" fill="var(--mb-primary)" />
-            <circle cx="28" cy="28" r="3" fill="white" />
-          </svg>
+  <div class="mb-auth-shell">
+    <aside class="mb-auth-brand">
+      <AppBrand subtitle="心理支持系统" />
+
+      <div class="mb-auth-copy">
+        <p class="mb-auth-kicker">私密 · 安静 · 随时可用</p>
+        <h1 class="mb-auth-title">一个可以慢一点说话的地方。</h1>
+        <p class="mb-auth-desc">
+          不必整理好所有情绪才开始。记录、对话或测评，都可以从此刻最真实的状态出发。
+        </p>
+        <div class="mb-auth-points">
+          <div class="mb-auth-point"><span>01</span>对话内容按隐私边界保存</div>
+          <div class="mb-auth-point"><span>02</span>高风险时优先连接专业援助</div>
+          <div class="mb-auth-point"><span>03</span>AI 陪伴不替代医疗诊断</div>
         </div>
-        <h1 class="logo-title">MindBridge</h1>
-        <p class="logo-subtitle">心理疏导系统</p>
       </div>
 
-      <!-- 温暖话语 -->
-      <p class="tagline">每一次倾诉，都值得被聆听</p>
-      <p class="role-hint">同一入口，系统将根据账号角色进入用户端、疏导师端或管理端</p>
+      <p class="mb-auth-brand-footer">
+        MindBridge 心灵桥梁<br />
+        为日常情绪支持提供一个清晰、可信的入口。
+      </p>
+    </aside>
 
-      <!-- 登录表单 -->
-      <el-form
-        :model="loginForm"
-        label-position="top"
-        class="login-form"
-        @keyup.enter="handleLogin"
-      >
-        <el-form-item label="账号">
-          <el-input
-            v-model="loginForm.username"
-            placeholder="请输入账号"
-            :prefix-icon="User"
-            clearable
-            size="large"
-          />
-        </el-form-item>
+    <main class="mb-auth-form-panel">
+      <div class="mb-auth-form-wrap">
+        <AppBrand class="mb-auth-mobile-brand" subtitle="心理支持系统" />
 
-        <el-form-item label="密码">
-          <el-input
-            v-model="loginForm.password"
-            type="password"
-            placeholder="请输入密码"
-            :prefix-icon="Lock"
-            show-password
-            clearable
-            size="large"
-          />
-        </el-form-item>
+        <div class="mb-auth-form-head">
+          <p class="form-kicker">登录</p>
+          <h1>欢迎回来</h1>
+          <p>使用你的账号继续进入对应工作台。</p>
+        </div>
 
-        <el-form-item label="验证码">
-          <div class="captcha-row">
+        <p class="mb-auth-form-note">
+          同一入口会根据账号角色进入来访者端、疏导师端或管理端。
+        </p>
+
+        <el-form
+          :model="loginForm"
+          label-position="top"
+          class="login-form"
+          @keyup.enter="handleLogin"
+        >
+          <el-form-item label="账号">
             <el-input
-              v-model="loginForm.captchaCode"
-              placeholder="请输入验证码"
-              maxlength="4"
+              v-model="loginForm.username"
+              placeholder="请输入账号"
+              :prefix-icon="User"
+              clearable
               size="large"
-              class="captcha-input"
             />
-            <img
-              v-if="captchaImage"
-              :src="captchaImage"
-              alt="验证码"
-              class="captcha-img"
-              @click="refreshCaptcha"
-              title="点击刷新验证码"
+          </el-form-item>
+
+          <el-form-item label="密码">
+            <el-input
+              v-model="loginForm.password"
+              type="password"
+              placeholder="请输入密码"
+              :prefix-icon="Lock"
+              show-password
+              clearable
+              size="large"
             />
-          </div>
-        </el-form-item>
+          </el-form-item>
 
-        <el-form-item>
-          <el-button
-            type="primary"
-            size="large"
-            class="login-btn"
-            :loading="loading"
-            @click="handleLogin"
-          >
-            登 录
-          </el-button>
-        </el-form-item>
-      </el-form>
+          <el-form-item label="验证码">
+            <div class="captcha-row">
+              <el-input
+                v-model="loginForm.captchaCode"
+                placeholder="请输入验证码"
+                maxlength="4"
+                size="large"
+                class="captcha-input"
+              />
+              <img
+                v-if="captchaImage"
+                :src="captchaImage"
+                alt="验证码"
+                class="captcha-img"
+                title="点击刷新验证码"
+                @click="refreshCaptcha"
+              />
+            </div>
+          </el-form-item>
 
-      <!-- 注册链接 -->
-      <div class="register-link">
-        没有账号？
-        <router-link to="/register">前往注册</router-link>
+          <el-form-item class="submit-item">
+            <el-button
+              type="primary"
+              size="large"
+              class="mb-auth-submit"
+              :loading="loading"
+              @click="handleLogin"
+            >
+              登录
+            </el-button>
+          </el-form-item>
+        </el-form>
+
+        <p class="mb-auth-switch">
+          还没有账号？
+          <router-link to="/register">创建账号</router-link>
+        </p>
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.login-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #f0f4ff 0%, #e8f8ee 50%, #f5f0ff 100%);
-  padding: 20px;
+.mb-auth-brand :deep(.app-brand-copy strong) {
+  color: #f8fbf9;
 }
 
-.login-card {
-  width: 420px;
-  max-width: 100%;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-radius: var(--mb-radius-lg);
-  padding: 40px 36px 32px;
-  box-shadow:
-    0 8px 32px rgba(108, 155, 207, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: box-shadow 0.3s ease;
+.mb-auth-brand :deep(.app-brand-copy small) {
+  color: #9fbab2;
 }
 
-.login-card:hover {
-  box-shadow:
-    0 12px 40px rgba(108, 155, 207, 0.18),
-    0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
-.logo-area {
-  text-align: center;
-  margin-bottom: 8px;
-}
-
-.logo-icon {
-  margin-bottom: 12px;
-}
-
-.logo-title {
-  font-size: 28px;
-  font-weight: 700;
+.mb-auth-brand :deep(.app-brand-mark) {
   color: var(--mb-primary-dark);
-  letter-spacing: 2px;
-  margin-bottom: 4px;
+  background: #eef6f2;
 }
-
-.logo-subtitle {
-  font-size: 14px;
-  color: #8ab4d4;
-  letter-spacing: 4px;
-}
-
-.tagline {
-  text-align: center;
-  font-size: 14px;
-  color: var(--mb-secondary);
-  margin: 16px 0 28px;
-  padding: 10px 0;
-  border-top: 1px solid #eef3f7;
-  border-bottom: 1px solid #eef3f7;
+.form-kicker {
+  margin: 0 0 8px;
+  color: var(--mb-primary);
+  font-size: 13px;
+  font-weight: 650;
   letter-spacing: 1px;
 }
 
 .login-form {
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
-:deep(.el-form-item__label) {
+.login-form :deep(.el-form-item) {
+  margin-bottom: 20px;
+}
+
+.login-form :deep(.el-form-item__label) {
+  padding-bottom: 7px;
   font-size: 14px;
-  color: #555;
-  font-weight: 500;
-  padding-bottom: 4px;
 }
 
-:deep(.el-input__wrapper) {
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px #e0e8f0 inset;
-  transition: box-shadow 0.2s ease;
-}
-
-:deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #b8cce0 inset;
-}
-
-:deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px var(--mb-primary) inset;
+.login-form :deep(.el-input__wrapper) {
+  min-height: 44px;
 }
 
 .captcha-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
 }
 
 .captcha-input {
-  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.captcha-input :deep(.el-input__wrapper) {
+  width: 100%;
 }
 
 .captcha-img {
-  height: 40px;
-  width: 120px;
-  border-radius: 6px;
-  cursor: pointer;
-  border: 1px solid #e0e8f0;
-  flex-shrink: 0;
-  transition: opacity 0.2s;
-}
-
-.captcha-img:hover {
-  opacity: 0.8;
-}
-
-.login-btn {
-  width: 100%;
-  border-radius: 8px;
-  font-size: 16px;
-  letter-spacing: 4px;
+  display: block;
+  width: 132px;
   height: 44px;
-  background: linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-secondary) 100%);
-  border: none;
-  transition: opacity 0.2s, transform 0.1s;
+  padding: 2px;
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-sm);
+  background: #fff;
+  cursor: pointer;
+  object-fit: contain;
 }
 
-.login-btn:hover {
-  opacity: 0.92;
-  transform: translateY(-1px);
+.submit-item {
+  margin-top: 6px;
+  margin-bottom: 0 !important;
 }
 
-.login-btn:active {
-  transform: translateY(0);
+.submit-item :deep(.el-form-item__content) {
+  display: block;
 }
 
-.register-link {
-  text-align: center;
-  font-size: 14px;
-  color: #888;
-}
+@media (max-width: 480px) {
+  .captcha-row {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
 
-.register-link a {
-  color: var(--mb-primary);
-  text-decoration: none;
-  font-weight: 500;
-  margin-left: 2px;
+  .captcha-img {
+    width: 112px;
+  }
 }
-
-.register-link a:hover {
-  color: var(--mb-primary-dark);
-  text-decoration: underline;
-}
-
-.role-hint {
-  margin: -4px 0 18px;
-  color: var(--mb-text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-  text-align: center;
-}</style>
+</style>

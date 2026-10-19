@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -8,7 +8,18 @@ const router = useRouter();
 const route = useRoute();
 
 const scaleType = ref<string>(String(route.params.scaleType || "PHQ-9"));
-const questions = ref<any[]>([]);
+interface QuestionOption {
+  text: string;
+  score: number;
+}
+
+interface AssessmentQuestion {
+  id: number;
+  questionText: string;
+  options: string;
+}
+
+const questions = ref<AssessmentQuestion[]>([]);
 const answers = ref<Record<number, number>>({});
 const loading = ref(false);
 const submitting = ref(false);
@@ -37,10 +48,14 @@ async function fetchQuestions() {
   }
 }
 
-function selectAnswer(questionId: number, value: number) {
-  answers.value[questionId] = value;
+function parseOptions(options: string): QuestionOption[] {
+  try {
+    const parsed: unknown = JSON.parse(options);
+    return Array.isArray(parsed) ? (parsed as QuestionOption[]) : [];
+  } catch {
+    return [];
+  }
 }
-
 function buildAnswers(): Array<Record<string, number>> {
   return questions.value.map((q) => ({
     questionId: q.id,
@@ -134,7 +149,7 @@ onUnmounted(() => {
           </p>
           <el-radio-group v-model="answers[q.id]" class="option-group">
             <el-radio
-              v-for="opt in JSON.parse(q.options || '[]')"
+              v-for="opt in parseOptions(q.options)"
               :key="opt.score"
               :value="opt.score"
               class="option-radio"
@@ -175,7 +190,7 @@ onUnmounted(() => {
 .scale-type-badge {
   font-size: 14px;
   font-weight: 700;
-  color: #6c9bcf;
+  color: #2f6b62;
 }
 
 .loading-card {
@@ -183,7 +198,7 @@ onUnmounted(() => {
   border-radius: 16px;
   padding: 60px 28px;
   text-align: center;
-  color: #8a9aac;
+  color: #6b7973;
   font-size: 14px;
 }
 
@@ -191,7 +206,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.92);
   border-radius: 16px;
   padding: 28px 28px 24px;
-  box-shadow: 0 2px 12px rgba(108, 155, 207, 0.06);
+  box-shadow: 0 2px 12px rgba(47, 107, 98, 0.06);
 }
 
 .progress-section {
@@ -199,15 +214,15 @@ onUnmounted(() => {
 }
 
 .progress-label {
-  font-size: 13px;
-  color: #8a9aac;
+  font-size: 14px;
+  color: #6b7973;
   margin-bottom: 6px;
   text-align: right;
 }
 
 .timer-label {
-  font-size: 13px;
-  color: #a0b0c0;
+  font-size: 14px;
+  color: #6b7973;
   text-align: right;
   margin-bottom: 24px;
 }
@@ -221,20 +236,20 @@ onUnmounted(() => {
 .question-item {
   padding: 20px;
   border-radius: 12px;
-  background: #fafbfc;
-  border: 1px solid #e8ecf1;
+  background: #fffdf9;
+  border: 1px solid #dfe4de;
 }
 
 .question-text {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2d2a;
   line-height: 1.7;
   margin: 0 0 14px;
 }
 
 .q-num {
-  color: #6c9bcf;
+  color: #2f6b62;
   margin-right: 4px;
 }
 
@@ -253,7 +268,7 @@ onUnmounted(() => {
   margin-right: 0;
   border-radius: 8px;
   padding: 12px 16px;
-  border: 1.5px solid #e0e8f0;
+  border: 1.5px solid #dfe4de;
   background: #fff;
   transition: all 0.2s;
   box-sizing: border-box;
@@ -270,39 +285,39 @@ onUnmounted(() => {
 
 /* 未选中时圆圈空心样式 */
 .option-radio :deep(.el-radio__inner) {
-  border-color: #c0c4cc;
+  border-color: #8a9691;
   background-color: #fff;
 }
 
 /* 悬停整体效果 */
 .option-radio:hover {
-  border-color: #6c9bcf;
-  background: #f5f9ff;
+  border-color: #2f6b62;
+  background: #f7f4ed;
 }
 
 /* 选中状态的整体样式 */
 .option-radio.is-checked {
-  border-color: #6c9bcf;
-  background: #e8f4fd;
+  border-color: #2f6b62;
+  background: #dfeae5;
 }
 
 /* 选中后圆圈变为实心蓝色 */
 .option-radio.is-checked :deep(.el-radio__inner) {
-  border-color: #6c9bcf;
-  background-color: #6c9bcf;
+  border-color: #2f6b62;
+  background-color: #2f6b62;
 }
 
 /* 选中后文字加粗 */
 .option-radio.is-checked :deep(.el-radio__label) {
   font-size: 15px;
   font-weight: 600;
-  color: #2c3e50;
+  color: #1f2d2a;
 }
 
 /* 默认文字样式 */
 .option-radio :deep(.el-radio__label) {
   font-size: 15px;
-  color: #303133;
+  color: #1f2d2a;
   line-height: 1.6;
   word-break: break-word;
   white-space: normal;
@@ -321,7 +336,7 @@ onUnmounted(() => {
   font-weight: 600;
   letter-spacing: 2px;
   color: #fff;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+  background: var(--mb-primary);
   border: none;
 }
 
@@ -333,7 +348,7 @@ onUnmounted(() => {
 /* 禁用状态保持可见，且悬停不消失 */
 .submit-btn.is-disabled,
 .submit-btn:disabled {
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+  background: var(--mb-primary);
   opacity: 0.55;
   cursor: not-allowed;
   color: #fff;
@@ -350,4 +365,27 @@ onUnmounted(() => {
     padding: 20px 16px;
   }
 }
+
+/* Final visual pass */
+.question-page { max-width: 780px; }
+.page-header { justify-content: space-between; padding-bottom: 18px; border-bottom: 1px solid var(--mb-border); }
+.scale-type-badge { padding: 5px 8px; border-radius: 4px; color: var(--mb-primary-dark); background: var(--mb-primary-soft); font-size: 13px; font-weight: 600; }
+.loading-card, .question-card { border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-card); box-shadow: none; }
+.question-card { padding: 26px 28px; }
+.progress-label, .timer-label { color: var(--mb-text-muted); }
+.questions-list { gap: 14px; }
+.question-item { padding: 18px; border: 1px solid var(--mb-border); border-radius: 8px; background: var(--mb-surface-muted); }
+.question-text { color: var(--mb-text); font-size: 14px; font-weight: 600; }
+.q-num { color: var(--mb-primary); }
+.option-group { gap: 8px; }
+.option-radio { padding: 11px 13px; border: 1px solid var(--mb-border); border-radius: 6px; background: var(--mb-card); }
+.option-radio:hover { border-color: var(--mb-primary); background: var(--mb-primary-soft); }
+.option-radio.is-checked { border-color: var(--mb-primary); background: var(--mb-primary-soft); }
+.option-radio.is-checked :deep(.el-radio__inner) { border-color: var(--mb-primary); background-color: var(--mb-primary); }
+.option-radio.is-checked :deep(.el-radio__label) { color: var(--mb-primary-dark); }
+.option-radio :deep(.el-radio__label) { color: var(--mb-text-secondary); font-size: 14px; }
+.submit-btn { height: 44px; border-radius: var(--mb-radius-sm); letter-spacing: 1px; background: var(--mb-primary); }
+.submit-btn:hover { background: var(--mb-primary-dark); opacity: 1; }
+.submit-btn.is-disabled, .submit-btn:disabled { background: var(--mb-primary); }
+@media (max-width: 480px) { .question-card { padding: 20px 16px; } .page-header { align-items: flex-start; } }
 </style>

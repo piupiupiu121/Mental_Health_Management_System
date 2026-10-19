@@ -1,6 +1,16 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { ChatDotRound, TrendCharts, Lock, ArrowDown } from "@element-plus/icons-vue";
+import {
+  ArrowDown,
+  ArrowRight,
+  ChatDotRound,
+  CircleCheck,
+  Lock,
+  TrendCharts,
+  WarningFilled,
+} from "@element-plus/icons-vue";
+import AppBrand from "@/components/common/AppBrand.vue";
 
 const router = useRouter();
 
@@ -11,989 +21,1491 @@ function goLogin() {
 function goRegister() {
   router.push("/register");
 }
+const heroCopyOffset = ref(0);
+const heroVisualOffset = ref(0);
+const backdropOffset = ref(0);
+const prefersReducedMotion = ref(false);
+let scrollFrame = 0;
+let motionQuery: MediaQueryList | null = null;
 
-function goStart() {
-  router.push("/register");
+const heroCopyStyle = computed(() => ({
+  transform: prefersReducedMotion.value ? undefined : `translate3d(0, ${heroCopyOffset.value}px, 0)`,
+}));
+
+const heroVisualStyle = computed(() => ({
+  "--parallax-y": `${prefersReducedMotion.value ? 0 : heroVisualOffset.value}px`,
+}) as Record<string, string>);
+
+const backdropStyle = computed(() => ({
+  transform: prefersReducedMotion.value ? undefined : `translate3d(0, ${backdropOffset.value}px, 0)`,
+}));
+
+function updateParallax() {
+  if (prefersReducedMotion.value) {
+    heroCopyOffset.value = 0;
+    heroVisualOffset.value = 0;
+    backdropOffset.value = 0;
+    return;
+  }
+  const progress = Math.max(0, window.scrollY);
+  const mobileFactor = window.innerWidth <= 768 ? 0.55 : 1;
+  heroCopyOffset.value = Math.min(progress * 0.05 * mobileFactor, 30);
+  heroVisualOffset.value = Math.min(progress * 0.14 * mobileFactor, 80);
+  backdropOffset.value = Math.min(progress * 0.08 * mobileFactor, 48);
 }
 
-// ????????? - ????????? animate-active ?
-const vIntersect = {
-  mounted(el: HTMLElement) {
+function handleParallaxScroll() {
+  if (scrollFrame) return;
+  scrollFrame = window.requestAnimationFrame(() => {
+    scrollFrame = 0;
+    updateParallax();
+  });
+}
+
+function handleMotionPreference(event: MediaQueryListEvent) {
+  prefersReducedMotion.value = event.matches;
+  updateParallax();
+}
+
+onMounted(() => {
+  motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  prefersReducedMotion.value = motionQuery.matches;
+  updateParallax();
+  window.addEventListener("scroll", handleParallaxScroll, { passive: true });
+  motionQuery.addEventListener("change", handleMotionPreference);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", handleParallaxScroll);
+  motionQuery?.removeEventListener("change", handleMotionPreference);
+  if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+});
+
+const revealObservers = new WeakMap<HTMLElement, IntersectionObserver>();
+
+const vReveal = {
+  mounted(el: HTMLElement, binding: { value?: { delay?: number } }) {
+    el.classList.add("reveal");
+    el.style.setProperty("--reveal-delay", `${binding.value?.delay ?? 0}ms`);
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.classList.add("is-revealed");
+      return;
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          el.classList.add("animate-active");
-          observer.unobserve(el);
+          el.classList.add("is-revealed");
+        } else {
+          el.classList.remove("is-revealed");
         }
       },
-      { threshold: 0.1 }
+      {
+        threshold: 0.16,
+        rootMargin: "-6% 0px -10% 0px",
+      },
     );
+
+    revealObservers.set(el, observer);
     observer.observe(el);
+  },
+  unmounted(el: HTMLElement) {
+    revealObservers.get(el)?.disconnect();
+    revealObservers.delete(el);
   },
 };
 </script>
 
 <template>
-  <div class="home-container">
-    <!-- ===== 顶部导航栏 ===== -->
-    <header class="navbar">
-      <div class="navbar-inner">
-        <div class="navbar-left" @click="router.push('/')">
-          <div class="logo-icon">
-            <svg width="36" height="36" viewBox="0 0 56 56" fill="none">
-              <circle cx="28" cy="28" r="26" fill="#6C9BCF" opacity="0.15" />
-              <circle cx="28" cy="28" r="18" fill="#7DCEA0" opacity="0.25" />
-              <path
-                d="M28 14 L28 22 M28 34 L28 42 M18 28 L24 28 M32 28 L38 28"
-                stroke="#6C9BCF"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                opacity="0.6"
-              />
-              <circle cx="28" cy="28" r="6" fill="#6C9BCF" />
-              <circle cx="28" cy="28" r="3" fill="white" />
-            </svg>
-          </div>
-          <span class="logo-text">MindBridge <span class="logo-sub">心灵桥梁</span></span>
-        </div>
-        <div class="navbar-right">
-          <el-button class="nav-btn nav-login" @click="goLogin">登录</el-button>
-          <el-button class="nav-btn nav-register" @click="goRegister">注册</el-button>
+  <div class="home-page">
+    <header class="site-header">
+      <div class="header-inner">
+        <button class="brand-button" aria-label="返回首页" @click="router.push('/home')">
+          <AppBrand subtitle="心灵桥梁" />
+        </button>
+
+        <nav class="site-nav" aria-label="主导航">
+          <a href="#features">核心功能</a>
+          <a href="#how-it-works">使用方式</a>
+          <a href="#faq">常见问题</a>
+        </nav>
+
+        <div class="header-actions">
+          <el-button text @click="goLogin">登录</el-button>
+          <el-button type="primary" @click="goRegister">开始使用</el-button>
         </div>
       </div>
     </header>
 
-    <!-- ===== 首屏英雄区 ===== -->
-    <section class="hero-section">
-      <div class="hero-bg-decoration">
-        <div class="deco-circle deco-1" />
-        <div class="deco-circle deco-2" />
-        <div class="deco-circle deco-3" />
-      </div>
-      <div class="hero-content">
-        <h1 class="hero-title">
-          <span class="title-line">每一次倾诉，</span>
-          <span class="title-line gradient-text">都值得被聆听</span>
-        </h1>
-        <p class="hero-subtitle">
-          AI 心理疏导陪伴平台 · 随时随地，安心倾诉
-        </p>
-        <el-button class="hero-btn" @click="goStart">开始使用</el-button>
-      </div>
-    </section>
+    <main>
+      <section class="hero">
+        <div class="hero-backdrop" aria-hidden="true" :style="backdropStyle">
+          <svg viewBox="0 0 1400 820" preserveAspectRatio="none">
+            <path class="bridge-line bridge-line-main" d="M-80 650 C170 420 300 250 520 300 S820 620 1080 430 S1330 250 1480 330" />
+            <path class="bridge-line bridge-line-soft" d="M-60 720 C210 540 380 380 610 430 S930 720 1190 520 S1390 390 1490 450" />
+            <path class="bridge-line bridge-line-grid" d="M210 0V820M470 0V820M730 0V820M990 0V820M1250 0V820" />
+          </svg>
+        </div>
 
-    <!-- ===== 三大功能卡片区 ===== -->
-    <section class="features-section">
-      <h2 class="section-title">核心功能</h2>
-      <p class="section-desc">全方位的心理支持，守护你的心灵健康</p>
-      <div class="features-grid">
-        <!-- 卡片 1: AI智能对话 -->
-        <div class="feature-card scroll-animate fade-up" v-intersect style="transition-delay: 0.05s">
-          <div class="card-icon-wrap" style="background: rgba(108, 155, 207, 0.12)">
-            <el-icon :size="32" color="#6C9BCF"><ChatDotRound /></el-icon>
-          </div>
-          <h3 class="card-title">AI 智能对话</h3>
-          <p class="card-desc">
-            基于先进 AI 模型的心理疏导与共情倾听，24 小时在线陪伴，随时倾诉你的心事。
+        <div class="hero-copy" :style="heroCopyStyle">
+          <p class="eyebrow"><span />心理支持，从一个安全的空间开始</p>
+          <h1>不必等到<br /><em>撑不住</em>，才需要被听见。</h1>
+          <p class="hero-lede">
+            MindBridge 把情绪记录、心理测评与专业支持放在同一个安静、私密的空间里。
+            你可以慢一点说，也可以先从一次记录开始。
           </p>
-        </div>
-        <!-- 卡片 2: 情绪追踪 -->
-        <div class="feature-card scroll-animate fade-up" v-intersect style="transition-delay: 0.2s">
-          <div class="card-icon-wrap" style="background: rgba(125, 206, 160, 0.12)">
-            <el-icon :size="32" color="#7DCEA0"><TrendCharts /></el-icon>
+
+          <div class="hero-actions">
+            <el-button type="primary" size="large" @click="goRegister">
+              开始使用
+              <el-icon class="button-arrow"><ArrowRight /></el-icon>
+            </el-button>
+            <a class="text-link" href="#how-it-works">
+              了解如何使用
+              <el-icon><ArrowRight /></el-icon>
+            </a>
           </div>
-          <h3 class="card-title">情绪追踪</h3>
-          <p class="card-desc">
-            每日心情打卡，可视化情绪变化趋势，帮你更好地了解自己的内心状态。
-          </p>
+
+          <ul class="trust-list" aria-label="产品特点">
+            <li><el-icon><CircleCheck /></el-icon>隐私优先</li>
+            <li><el-icon><CircleCheck /></el-icon>专业心理量表</li>
+            <li><el-icon><CircleCheck /></el-icon>危机时连接专业帮助</li>
+          </ul>
         </div>
-        <!-- 卡片 3: 安全守护 -->
-        <div class="feature-card scroll-animate fade-up" v-intersect style="transition-delay: 0.35s">
-          <div class="card-icon-wrap" style="background: rgba(166, 131, 218, 0.12)">
-            <el-icon :size="32" color="#A683DA"><Lock /></el-icon>
+
+        <div class="hero-visual" aria-label="MindBridge 产品界面预览" :style="heroVisualStyle">
+          <div class="preview-shell">
+            <div class="preview-topbar">
+              <div class="window-dots" aria-hidden="true"><span /><span /><span /></div>
+              <span class="preview-label">今天的记录</span>
+              <span class="private-label"><el-icon><Lock /></el-icon>私密空间</span>
+            </div>
+
+            <div class="preview-content">
+              <div class="preview-heading">
+                <div>
+                  <span class="preview-date">10 月 18 日 · 周六</span>
+                  <strong>今天的心情</strong>
+                </div>
+                <span class="mood-score">平静</span>
+              </div>
+
+              <div class="conversation-preview">
+                <div class="preview-avatar">M</div>
+                <div class="assistant-bubble">
+                  欢迎回来。今天有什么想慢慢说的吗？这里没有标准答案。
+                </div>
+              </div>
+              <div class="user-bubble">最近事情有点多，脑子一直停不下来。</div>
+
+              <div class="mood-tags">
+                <span>疲惫</span>
+                <span>焦虑</span>
+                <span>需要休息</span>
+              </div>
+
+              <div class="trend-preview">
+                <div class="trend-heading">
+                  <span>最近 7 天情绪趋势</span>
+                  <small>稳定中</small>
+                </div>
+                <svg viewBox="0 0 420 110" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="trend-grid" d="M0 26H420M0 56H420M0 86H420" />
+                  <path
+                    class="trend-line"
+                    d="M0 74 C34 76 48 54 76 60 S122 72 150 48 S196 42 224 54 S270 82 300 62 S350 34 382 42 S406 36 420 30"
+                  />
+                </svg>
+              </div>
+            </div>
           </div>
-          <h3 class="card-title">安全守护</h3>
-          <p class="card-desc">
-            危机智能识别与专业转介机制，守护每一次倾诉的安全与隐私边界。
-          </p>
-        </div>
-      </div>
-    </section>
 
-    <!-- ===== 暖心引导区 ===== -->
-    <section class="cta-section scroll-animate fade-up" v-intersect>
-      <div class="cta-content">
-        <h2 class="cta-text">迈出第一步，让心灵被温柔接住</h2>
-        <el-button class="cta-btn" @click="goRegister">立即体验</el-button>
-      </div>
-    </section>
+          <div class="privacy-note">
+            <span class="privacy-note-icon"><el-icon><Lock /></el-icon></span>
+            <span><strong>你的记录只属于你</strong><small>对话与情绪数据默认私密保存</small></span>
+          </div>
+        </div>
+      </section>
 
-    <!-- ===== "系统如何工作"步骤区 ===== -->
-    <section class="steps-section scroll-animate fade-up" v-intersect>
-      <h2 class="section-title">只需三步，开启心灵之旅</h2>
-      <div class="steps-grid">
-        <div class="step-card">
-          <span class="step-number">01</span>
-          <span class="step-icon">📝</span>
-          <h3 class="step-title">注册与测评</h3>
-          <p class="step-desc">注册并完成首次心理测评，建立情绪基线</p>
+      <section v-reveal class="trust-strip" aria-label="服务原则">
+        <div>
+          <strong>隐私优先</strong>
+          <span>减少不必要的个人信息暴露，支持匿名表达。</span>
         </div>
-        <div class="step-card">
-          <span class="step-number">02</span>
-          <span class="step-icon">💬</span>
-          <h3 class="step-title">对话与记录</h3>
-          <p class="step-desc">与AI进行心理疏导对话，或记录每日情绪</p>
+        <div>
+          <strong>边界清晰</strong>
+          <span>AI 提供陪伴与情绪支持，不替代医疗诊断。</span>
         </div>
-        <div class="step-card">
-          <span class="step-number">03</span>
-          <span class="step-icon">📊</span>
-          <h3 class="step-title">洞察与成长</h3>
-          <p class="step-desc">查看情绪趋势，获得个性化推荐</p>
+        <div>
+          <strong>及时转介</strong>
+          <span>发现高风险信号时，引导连接专业援助。</span>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ===== "用户感言"区 ===== -->
-    <section class="testimonials-section scroll-animate fade-up" v-intersect>
-      <h2 class="section-title">来自使用者的话</h2>
-      <div class="testimonials-grid">
-        <div class="testimonial-card scroll-animate slide-left" v-intersect>
-          <div class="avatar-circle avatar-purple"></div>
-          <h4 class="testimonial-name">小雨</h4>
-          <p class="testimonial-text">"和它聊完，心里那块石头终于轻了一点"</p>
+      <section id="features" class="section features-section">
+        <div v-reveal class="section-intro">
+          <p class="section-kicker">核心功能</p>
+          <h2>需要的时候，总有一个入口</h2>
+          <p>不用一次完成所有事情。对话、记录、测评，都可以从当下最需要的一步开始。</p>
         </div>
-        <div class="testimonial-card scroll-animate fade-in" v-intersect>
-          <div class="avatar-circle avatar-green"></div>
-          <h4 class="testimonial-name">阿明</h4>
-          <p class="testimonial-text">"每天打卡成了习惯，回头看真的看到了自己的变化"</p>
-        </div>
-        <div class="testimonial-card scroll-animate slide-right" v-intersect>
-          <div class="avatar-circle avatar-blue"></div>
-          <h4 class="testimonial-name">小冉</h4>
-          <p class="testimonial-text">"在这里说话不需要任何顾虑，谢谢这个温暖的角落"</p>
-        </div>
-      </div>
-    </section>
 
-    <!-- ===== "常见问题"区 ===== -->
-    <section class="faq-section scroll-animate fade-up" v-intersect>
-      <h2 class="section-title">你可能想知道</h2>
-      <p class="faq-subtitle">关于 MindBridge，你关心的都在这里</p>
-      <div class="faq-container">
-        <el-collapse accordion>
-          <el-collapse-item name="1">
-            <template #title>
-              <div class="faq-item-header">
-                <el-icon class="faq-item-icon" :size="18" color="#6C9BCF"><ChatDotRound /></el-icon>
-                <span class="faq-item-title">MindBridge 能替代心理咨询师吗？</span>
-                <el-icon class="faq-arrow" :size="16"><ArrowDown /></el-icon>
-              </div>
-            </template>
-            <div class="faq-item-body">
-              <p class="faq-answer">
-                不能。MindBridge 是情绪疏导与陪伴辅助工具，基于AI对话提供即时情绪支持，但不提供诊断或治疗。如果你正处于严重的心理困扰，请务必寻求专业医生的帮助。
-              </p>
+        <div class="feature-grid">
+          <article v-reveal="{ delay: 40 }" class="feature-card feature-card-primary">
+            <span class="feature-icon"><el-icon><ChatDotRound /></el-icon></span>
+            <div>
+              <h3>随时可以开始的对话</h3>
+              <p>在私密空间里整理情绪、梳理困扰。AI 会先倾听，再陪你找到下一小步。</p>
             </div>
-          </el-collapse-item>
-          <el-collapse-item name="2">
-            <template #title>
-              <div class="faq-item-header">
-                <el-icon class="faq-item-icon" :size="18" color="#6C9BCF"><ChatDotRound /></el-icon>
-                <span class="faq-item-title">我的聊天记录安全吗？</span>
-                <el-icon class="faq-arrow" :size="16"><ArrowDown /></el-icon>
+            <div class="feature-chat-card" aria-hidden="true">
+              <span>你</span>
+              <p>我好像一直在担心还没发生的事。</p>
+              <div class="feature-chat-reply">
+                <span>MindBridge</span>
+                <p>听起来，你的大脑正在努力保护你。我们可以先从最具体的那件事说起。</p>
               </div>
-            </template>
-            <div class="faq-item-body">
-              <p class="faq-answer">
-                安全。所有对话内容采用 AES 加密存储，你的个人信息严格脱敏。系统还支持匿名模式，疏导师只能看到你的匿名编号。
-              </p>
             </div>
-          </el-collapse-item>
-          <el-collapse-item name="3">
-            <template #title>
-              <div class="faq-item-header">
-                <el-icon class="faq-item-icon" :size="18" color="#6C9BCF"><ChatDotRound /></el-icon>
-                <span class="faq-item-title">情绪打卡有什么作用？</span>
-                <el-icon class="faq-arrow" :size="16"><ArrowDown /></el-icon>
-              </div>
-            </template>
-            <div class="faq-item-body">
-              <p class="faq-answer">
-                情绪打卡能帮你看见情绪的变化轨迹。通过持续记录心情、标签和日记，系统会生成你的专属情绪趋势图，让你更了解自己，也方便在需要时回顾成长。
-              </p>
-            </div>
-          </el-collapse-item>
-        </el-collapse>
-      </div>
-    </section>
+          </article>
 
-    <!-- ===== 页脚 ===== -->
-    <footer class="footer scroll-animate fade-in" v-intersect>
-      <p class="footer-text">&copy; 2026 MindBridge 心灵桥梁</p>
+          <article v-reveal="{ delay: 130 }" class="feature-card">
+            <span class="feature-icon"><el-icon><TrendCharts /></el-icon></span>
+            <h3>看见情绪的轨迹</h3>
+            <p>用简单记录积累真实数据，回看变化，而不是只凭某一天判断自己。</p>
+            <div class="mini-chart" aria-hidden="true">
+              <span style="height: 36%" />
+              <span style="height: 58%" />
+              <span style="height: 44%" />
+              <span style="height: 70%" />
+              <span style="height: 54%" />
+              <span style="height: 78%" />
+              <span style="height: 64%" />
+            </div>
+          </article>
+
+          <article v-reveal="{ delay: 220 }" class="feature-card">
+            <span class="feature-icon"><el-icon><Lock /></el-icon></span>
+            <h3>清楚知道安全边界</h3>
+            <p>了解 AI 能做什么、不能做什么，以及什么时候应该寻求线下专业帮助。</p>
+            <div class="boundary-chip"><el-icon><WarningFilled /></el-icon>危机时优先连接真人支持</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="section how-section">
+        <div v-reveal class="section-intro section-intro-compact">
+          <p class="section-kicker">使用方式</p>
+          <h2>从一个很小的动作开始</h2>
+        </div>
+        <div class="step-grid">
+          <article v-reveal="{ delay: 40 }" class="step-item">
+            <span class="step-number">01</span>
+            <h3>记录此刻</h3>
+            <p>选择情绪、写下几句话，或者只完成一次简短打卡。</p>
+          </article>
+          <article v-reveal="{ delay: 130 }" class="step-item">
+            <span class="step-number">02</span>
+            <h3>整理感受</h3>
+            <p>通过对话、量表或趋势回顾，更清楚地理解正在发生什么。</p>
+          </article>
+          <article v-reveal="{ delay: 220 }" class="step-item">
+            <span class="step-number">03</span>
+            <h3>决定下一步</h3>
+            <p>继续自我照顾，或在需要时连接疏导师与专业援助。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="boundary-section">
+        <div v-reveal class="boundary-copy">
+          <p class="section-kicker">服务边界</p>
+          <h2>温柔陪伴，也保持专业边界</h2>
+          <p>心理支持需要诚实说明能力范围。MindBridge 的目标不是替你下结论，而是帮助你看清感受并找到合适的下一步。</p>
+        </div>
+        <div v-reveal="{ delay: 90 }" class="boundary-grid">
+          <div class="boundary-column">
+            <h3>MindBridge 可以提供</h3>
+            <ul>
+              <li><el-icon><CircleCheck /></el-icon>日常情绪记录与回顾</li>
+              <li><el-icon><CircleCheck /></el-icon>AI 倾听与结构化梳理</li>
+              <li><el-icon><CircleCheck /></el-icon>标准心理量表与结果说明</li>
+              <li><el-icon><CircleCheck /></el-icon>必要时的人工跟进与转介</li>
+            </ul>
+          </div>
+          <div class="boundary-column boundary-column-muted">
+            <h3>MindBridge 不替代</h3>
+            <ul>
+              <li><span>—</span>精神科诊断与药物治疗</li>
+              <li><span>—</span>线下心理咨询与危机处置</li>
+              <li><span>—</span>医生的专业判断</li>
+              <li><span>—</span>紧急情况下的即时救援</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="section faq-section">
+        <div class="faq-layout">
+          <div v-reveal class="section-intro faq-intro">
+            <p class="section-kicker">常见问题</p>
+            <h2>开始前，你可能想知道</h2>
+            <p>如果还有疑问，可以在登录后通过“疏导师沟通”继续了解。</p>
+          </div>
+
+          <el-collapse v-reveal="{ delay: 100 }" accordion class="faq-list">
+            <el-collapse-item name="1">
+              <template #title>
+                <span class="faq-question">MindBridge 能替代心理咨询师吗？</span>
+                <el-icon class="faq-arrow"><ArrowDown /></el-icon>
+              </template>
+              <p>
+                不能。MindBridge 是情绪记录与陪伴辅助工具，不提供诊断或治疗。
+                如果你正处于严重心理困扰中，请优先寻求专业医生或当地心理援助机构的帮助。
+              </p>
+            </el-collapse-item>
+            <el-collapse-item name="2">
+              <template #title>
+                <span class="faq-question">我的聊天记录安全吗？</span>
+                <el-icon class="faq-arrow"><ArrowDown /></el-icon>
+              </template>
+              <p>
+                对话内容按系统安全策略存储，疏导师在需要跟进时只查看必要的脱敏信息。
+                请仍避免主动填写身份证号、住址等与情绪支持无关的敏感信息。
+              </p>
+            </el-collapse-item>
+            <el-collapse-item name="3">
+              <template #title>
+                <span class="faq-question">情绪打卡有什么作用？</span>
+                <el-icon class="faq-arrow"><ArrowDown /></el-icon>
+              </template>
+              <p>
+                持续记录能帮助你看到情绪变化的上下文，而不是只记住最难受的一天。
+                趋势和标签用于自我回顾，不作为医学诊断依据。
+              </p>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
+      </section>
+
+      <section v-reveal class="closing-section">
+        <div>
+          <p class="section-kicker">从今天开始</p>
+          <h2>先照顾好此刻的自己。</h2>
+          <p>一次记录、一次对话，都是值得肯定的开始。</p>
+        </div>
+        <el-button type="primary" size="large" @click="goRegister">
+          创建账号
+          <el-icon class="button-arrow"><ArrowRight /></el-icon>
+        </el-button>
+      </section>
+    </main>
+
+    <footer v-reveal class="site-footer">
+      <AppBrand subtitle="心灵桥梁" />
+      <p>心理支持不是孤军奋战。遇到紧急危险，请立即联系当地急救或危机干预服务。</p>
+      <span>© 2026 MindBridge</span>
     </footer>
   </div>
 </template>
 
 <style scoped>
-/* ===== 全局 ===== */
-.home-container {
+.home-page {
   min-height: 100vh;
-  background: linear-gradient(180deg, #f0f4ff 0%, #f5f0ff 40%, #e8f8ee 100%);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, "Noto Sans SC", sans-serif;
-  overflow-x: hidden;
+  color: var(--mb-text);
+  background: var(--mb-bg);
 }
 
-/* ===== 导航栏 ===== */
-.navbar {
-  position: fixed;
+.site-header {
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
-  z-index: 100;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(108, 155, 207, 0.08);
+  z-index: 60;
+  background: var(--mb-bg);
+  border-bottom: 1px solid var(--mb-border);
 }
 
-.navbar-inner {
-  max-width: 1100px;
-  margin: 0 auto;
+.header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
-  height: 64px;
+  width: min(100% - 48px, 1180px);
+  height: 72px;
+  margin: 0 auto;
 }
 
-.navbar-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.brand-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
-.logo-icon {
+.site-nav {
   display: flex;
   align-items: center;
+  gap: 28px;
+  margin-left: 40px;
 }
 
-.logo-text {
-  font-size: 20px;
-  font-weight: 700;
-  color: #4a7fb5;
-  letter-spacing: 1px;
-}
-
-.logo-sub {
-  font-weight: 400;
-  color: #8ab4d4;
+.site-nav a {
+  color: var(--mb-text-secondary);
   font-size: 14px;
-  margin-left: 4px;
+  text-decoration: none;
+  transition: color var(--mb-motion);
 }
 
-.navbar-right {
+.site-nav a:hover {
+  color: var(--mb-primary);
+}
+
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
 
-.nav-btn {
-  border-radius: 24px;
-  padding: 8px 24px;
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(420px, 1.05fr);
+  gap: 64px;
+  align-items: center;
+  width: min(100% - 48px, 1180px);
+  min-height: 700px;
+  margin: 0 auto;
+  padding: 76px 0 118px;
+}
+
+.eyebrow,
+.section-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: var(--mb-primary);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+}
+
+.eyebrow span {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+}
+
+.hero h1 {
+  margin: 0;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: clamp(48px, 5.1vw, 72px);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -2.2px;
+}
+
+.hero h1 em {
+  color: var(--mb-primary);
+  font-style: normal;
+}
+
+.hero-lede {
+  max-width: 550px;
+  margin: 26px 0 0;
+  color: var(--mb-text-secondary);
+  font-size: 16px;
+  line-height: 1.9;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 34px;
+}
+
+.hero-actions :deep(.el-button) {
+  height: 46px;
+  padding: 0 20px;
+}
+
+.button-arrow {
+  margin-left: 7px;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mb-text);
   font-size: 14px;
   font-weight: 500;
-  border: none;
-  transition: all 0.25s ease;
+  text-decoration: none;
+  border-bottom: 1px solid var(--mb-border-strong);
+  transition:
+    color var(--mb-motion),
+    border-color var(--mb-motion);
 }
 
-.nav-login {
-  color: #6c9bcf;
-  background: rgba(108, 155, 207, 0.08);
+.text-link:hover {
+  color: var(--mb-primary);
+  border-color: var(--mb-primary);
 }
 
-.nav-login:hover {
-  background: rgba(108, 155, 207, 0.18);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(108, 155, 207, 0.2);
+.trust-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 34px 0 0;
+  padding: 22px 0 0;
+  border-top: 1px solid var(--mb-border);
+  list-style: none;
 }
 
-.nav-register {
-  color: #fff;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+.trust-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mb-text-muted);
+  font-size: 13px;
 }
 
-.nav-register:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(108, 155, 207, 0.3);
-  opacity: 0.92;
+.trust-list .el-icon {
+  color: var(--mb-primary);
+  font-size: 14px;
 }
 
-/* ===== 首屏英雄区 ===== */
-.hero-section {
+.hero-visual {
   position: relative;
-  min-height: 100vh;
+  padding: 18px 0 44px;
+}
+
+.preview-shell {
+  overflow: hidden;
+  border: 1px solid var(--mb-border-strong);
+  border-radius: 14px;
+  background: var(--mb-card);
+  box-shadow: 0 22px 60px rgba(31, 45, 42, 0.1);
+}
+
+.preview-topbar {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--mb-border);
+  background: #faf8f3;
+}
+
+.window-dots {
+  display: flex;
+  gap: 5px;
+}
+
+.window-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9cec9;
+}
+
+.preview-label {
+  margin-left: 14px;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.private-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.preview-content {
+  padding: 26px;
+}
+
+.preview-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.preview-heading > div {
+  display: grid;
+  gap: 5px;
+}
+
+.preview-date {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.preview-heading strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.mood-score {
+  padding: 5px 10px;
+  border-radius: 4px;
+  color: var(--mb-primary-dark);
+  background: var(--mb-primary-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.conversation-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.preview-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 100px 24px 80px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--mb-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.assistant-bubble {
+  max-width: 82%;
+  padding: 12px 14px;
+  border: 1px solid var(--mb-border);
+  border-radius: 4px 12px 12px 12px;
+  color: var(--mb-text-secondary);
+  background: var(--mb-surface-muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.user-bubble {
+  width: fit-content;
+  max-width: 78%;
+  margin: 10px 0 0 auto;
+  padding: 11px 14px;
+  border-radius: 12px 4px 12px 12px;
+  color: #fff;
+  background: var(--mb-primary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mood-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.mood-tags span {
+  padding: 5px 9px;
+  border: 1px solid var(--mb-border);
+  border-radius: 4px;
+  color: var(--mb-text-muted);
+  background: var(--mb-card);
+  font-size: 13px;
+}
+
+.trend-preview {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--mb-border);
+}
+
+.trend-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
+}
+
+.trend-heading small {
+  color: var(--mb-primary);
+  font-size: 13px;
+}
+
+.trend-preview svg {
+  display: block;
+  width: 100%;
+  height: 94px;
+}
+
+.trend-grid {
+  fill: none;
+  stroke: #e7ebe6;
+  stroke-width: 1;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--mb-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.privacy-note {
+  position: absolute;
+  right: -20px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 16px;
+  border: 1px solid var(--mb-border);
+  border-radius: 10px;
+  background: var(--mb-card);
+  box-shadow: 0 12px 30px rgba(31, 45, 42, 0.09);
+}
+
+.privacy-note-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--mb-primary);
+  background: var(--mb-primary-soft);
+}
+
+.privacy-note > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.privacy-note strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.privacy-note small {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.trust-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  width: min(100% - 48px, 1180px);
+  margin: 0 auto;
+  border: 1px solid var(--mb-border);
+  border-radius: 12px;
+  background: var(--mb-border);
   overflow: hidden;
 }
 
-.hero-bg-decoration {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.deco-circle {
-  position: absolute;
-  border-radius: 50%;
-}
-
-.deco-1 {
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(
-    circle,
-    rgba(108, 155, 207, 0.10) 0%,
-    transparent 70%
-  );
-  top: -120px;
-  right: -80px;
-}
-
-.deco-2 {
-  width: 320px;
-  height: 320px;
-  background: radial-gradient(
-    circle,
-    rgba(125, 206, 160, 0.08) 0%,
-    transparent 70%
-  );
-  bottom: -60px;
-  left: -60px;
-}
-
-.deco-3 {
-  width: 200px;
-  height: 200px;
-  background: radial-gradient(
-    circle,
-    rgba(166, 131, 218, 0.08) 0%,
-    transparent 70%
-  );
-  top: 40%;
-  left: 10%;
-}
-
-.hero-content {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  max-width: 700px;
-}
-
-.hero-title {
-  font-size: 52px;
-  font-weight: 800;
-  line-height: 1.25;
-  margin: 0 0 20px;
-  letter-spacing: 2px;
-}
-
-.title-line {
-  display: block;
-  color: #2c3e50;
-}
-
-.gradient-text {
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.hero-subtitle {
-  font-size: 20px;
-  color: #7a8a9a;
-  line-height: 1.7;
-  margin: 0 0 44px;
-  letter-spacing: 1px;
-}
-
-.hero-btn {
-  border-radius: 24px;
-  padding: 14px 48px;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  color: #fff;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
-  border: none;
-  transition: all 0.3s ease;
-}
-
-.hero-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(108, 155, 207, 0.35);
-  opacity: 0.92;
-}
-
-/* ===== 功能卡片区 ===== */
-.features-section {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 80px 24px 100px;
-  text-align: center;
-}
-
-.section-title {
-  font-size: 36px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 12px;
-  letter-spacing: 2px;
-}
-
-.section-desc {
-  font-size: 18px;
-  color: #7a8a9a;
-  margin: 0 0 56px;
-  letter-spacing: 1px;
-}
-
-.features-grid {
+.trust-strip > div {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
+  gap: 5px;
+  padding: 24px 26px;
+  background: var(--mb-card);
+}
+
+.trust-strip strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.trust-strip span {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.section {
+  width: min(100% - 48px, 1180px);
+  margin: 0 auto;
+  padding: 112px 0;
+}
+
+.section-intro {
+  max-width: 620px;
+}
+
+.section-intro h2,
+.boundary-copy h2,
+.closing-section h2 {
+  margin: 0;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: clamp(32px, 3.4vw, 46px);
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -1px;
+}
+
+.section-intro > p:last-child {
+  margin: 18px 0 0;
+  color: var(--mb-text-secondary);
+  font-size: 15px;
+  line-height: 1.85;
+}
+
+.features-section {
+  padding-bottom: 88px;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  grid-template-rows: repeat(2, minmax(220px, auto));
+  gap: 16px;
+  margin-top: 48px;
 }
 
 .feature-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 16px;
-  padding: 36px 28px 32px;
-  text-align: center;
-  box-shadow: 0 4px 16px rgba(108, 155, 207, 0.08);
-  transition: all 0.3s ease;
-  cursor: default;
+  position: relative;
+  padding: 28px;
+  border: 1px solid var(--mb-border);
+  border-radius: 12px;
+  background: var(--mb-card);
 }
 
-.feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(108, 155, 207, 0.15);
+.feature-card-primary {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  color: #eff6f2;
+  background: var(--mb-sidebar);
+  border-color: var(--mb-sidebar);
 }
 
-.card-icon-wrap {
-  width: 68px;
-  height: 68px;
+.feature-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
-  margin: 0 auto 20px;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 22px;
+  border: 1px solid var(--mb-border);
+  border-radius: 8px;
+  color: var(--mb-primary);
+  background: var(--mb-surface-muted);
+  font-size: 18px;
 }
 
-.card-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 12px;
-  letter-spacing: 1px;
+.feature-card-primary .feature-icon {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #dcece6;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.card-desc {
-  font-size: 15px;
-  color: #7a8a9a;
-  line-height: 1.7;
-  margin: 0;
-}
-
-/* ===== 暖心引导区 ===== */
-.cta-section {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 0 24px 80px;
-}
-
-.cta-content {
-  background: linear-gradient(
-    135deg,
-    rgba(108, 155, 207, 0.06) 0%,
-    rgba(125, 206, 160, 0.06) 100%
-  );
-  border-radius: 16px;
-  padding: 60px 40px;
-  text-align: center;
-  box-shadow: 0 4px 16px rgba(108, 155, 207, 0.06);
-  transition: all 0.3s ease;
-}
-
-.cta-content:hover {
-  box-shadow: 0 8px 28px rgba(108, 155, 207, 0.12);
-}
-
-.cta-text {
-  font-size: 30px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 32px;
-  letter-spacing: 2px;
-}
-
-.cta-btn {
-  border-radius: 24px;
-  padding: 14px 52px;
-  font-size: 17px;
+.feature-card h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 3px;
-  color: #fff;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
-  border: none;
-  transition: all 0.3s ease;
 }
 
-.cta-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(108, 155, 207, 0.35);
-  opacity: 0.92;
-}
-
-/* ===== 页脚 ===== */
-.footer {
-  text-align: center;
-  padding: 28px 24px;
-  border-top: 1px solid rgba(108, 155, 207, 0.08);
-}
-
-.footer-text {
-  font-size: 14px;
-  color: #a0b0c0;
+.feature-card p {
+  max-width: 560px;
   margin: 0;
-  letter-spacing: 1px;
+  color: var(--mb-text-muted);
+  font-size: 14px;
+  line-height: 1.8;
 }
 
-/* ===== 响应式 ===== */
-@media (max-width: 820px) {
-  .features-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  .hero-title {
-    font-size: 36px;
-  }
-
-  .section-title {
-    font-size: 28px;
-  }
-
-  .cta-text {
-    font-size: 24px;
-  }
-
-  .hero-subtitle {
-    font-size: 17px;
-  }
-
-  .cta-content {
-    padding: 40px 24px;
-  }
-
-  .features-section {
-    padding: 60px 20px 80px;
-  }
+.feature-card-primary p {
+  color: #aac2ba;
 }
 
-/* ===== 常见问题区 - 移动端 ===== */
-@media (max-width: 820px) {
-  .faq-section {
-    padding: 0 20px 80px;
-  }
-
-  .faq-title {
-    font-size: 28px;
-  }
-
-  .faq-container :deep(.el-collapse-item) {
-    margin-bottom: 12px;
-  }
-
-  .faq-container :deep(.el-collapse-item__header) {
-    padding: 10px 16px;
-    min-height: 44px;
-  }
-
-  .faq-container :deep(.el-collapse-item__content) {
-    padding: 12px 16px;
-  }
-
-  .faq-item-title {
-    font-size: 14px;
-  }
+.feature-chat-card {
+  margin-top: auto;
+  padding-top: 36px;
 }
 
-@media (max-width: 480px) {
-  .faq-title {
-    font-size: 24px;
-  }
-
-  .faq-item-title {
-    font-size: 13px;
-  }
+.feature-chat-card > span,
+.feature-chat-reply > span {
+  color: #8fafaa;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
 }
 
-@media (max-width: 480px) {
-  .hero-title {
-    font-size: 28px;
-  }
-
-  .logo-sub {
-    display: none;
-  }
-
-  .navbar-inner {
-    padding: 0 16px;
-  }
-
-  .hero-section {
-    padding: 80px 16px 60px;
-  }
-
-  .hero-btn {
-    padding: 12px 36px;
-    font-size: 16px;
-  }
+.feature-chat-card > p,
+.feature-chat-reply p {
+  width: fit-content;
+  max-width: 86%;
+  margin: 7px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px 10px 10px 10px;
+  color: #d8e7e2;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+  line-height: 1.7;
 }
 
-/* ===== 滚动动画 ===== */
-.scroll-animate {
-  opacity: 0;
-  transition: opacity 0.8s cubic-bezier(0.23, 1, 0.32, 1), transform 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+.feature-chat-reply {
+  margin-top: 16px;
+  margin-left: 28px;
 }
 
-.scroll-animate.animate-active {
-  opacity: 1;
-  transform: translateX(0) translateY(0);
+.feature-chat-reply p {
+  border-color: transparent;
+  background: rgba(147, 188, 175, 0.13);
 }
 
-.fade-up {
-  transform: translateY(60px);
+.mini-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 92px;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mb-border);
 }
 
-.fade-in {
-  transform: translateY(0);
+.mini-chart span {
+  width: 100%;
+  min-height: 12px;
+  border-radius: 3px 3px 0 0;
+  background: #b8cdc5;
 }
 
-.slide-left {
-  transform: translateX(-60px);
+.mini-chart span:nth-child(5),
+.mini-chart span:nth-child(7) {
+  background: var(--mb-primary);
 }
 
-.slide-right {
-  transform: translateX(60px);
+.boundary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 24px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: var(--mb-accent);
+  background: #f8eee8;
+  font-size: 13px;
 }
 
-/* ===== 英雄区加载微动画 ===== */
-.hero-section .hero-content {
-  opacity: 0;
-  transform: translateY(20px);
-  animation: heroFadeUp 0.8s ease-out 0.3s forwards;
+.how-section {
+  padding-top: 88px;
 }
 
-@keyframes heroFadeUp {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.section-intro-compact {
+  max-width: 520px;
 }
 
-/* ===== 步骤区 ===== */
-.steps-section {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 80px 24px 100px;
-  text-align: center;
-}
-
-.steps-grid {
+.step-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 28px;
-  margin-top: 56px;
+  margin-top: 46px;
 }
 
-.step-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 16px;
-  padding: 40px 28px 36px;
-  text-align: center;
-  box-shadow: 0 4px 16px rgba(108, 155, 207, 0.08);
-  transition: all 0.3s ease;
-  cursor: default;
-  position: relative;
-  overflow: hidden;
-}
-
-.step-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(108, 155, 207, 0.15);
+.step-item {
+  padding-top: 22px;
+  border-top: 1px solid var(--mb-border-strong);
 }
 
 .step-number {
-  position: absolute;
-  top: 12px;
-  right: 20px;
-  font-size: 56px;
-  font-weight: 800;
-  color: rgba(108, 155, 207, 0.12);
-  line-height: 1;
-  pointer-events: none;
-}
-
-.step-icon {
-  font-size: 40px;
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: 30px;
+  color: var(--mb-primary);
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
 }
 
-.step-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #2c3e50;
+.step-item h3 {
   margin: 0 0 10px;
-  letter-spacing: 1px;
-}
-
-.step-desc {
-  font-size: 15px;
-  color: #7a8a9a;
-  line-height: 1.7;
-  margin: 0;
-}
-
-/* ===== 用户感言区 ===== */
-.testimonials-section {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 24px 100px;
-  text-align: center;
-}
-
-.testimonials-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
-  margin-top: 56px;
-}
-
-.testimonial-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 12px;
-  padding: 36px 24px 32px;
-  text-align: center;
-  box-shadow: 0 4px 16px rgba(108, 155, 207, 0.08);
-  transition: all 0.3s ease;
-  cursor: default;
-}
-
-.testimonial-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 28px rgba(108, 155, 207, 0.15);
-}
-
-.avatar-circle {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  margin: 0 auto 16px;
-}
-
-.avatar-purple {
-  background: linear-gradient(135deg, #A683DA, #C9A8E8);
-}
-
-.avatar-green {
-  background: linear-gradient(135deg, #7DCEA0, #A8E6C1);
-}
-
-.avatar-blue {
-  background: linear-gradient(135deg, #6C9BCF, #A8C8E8);
-}
-
-.testimonial-name {
   font-size: 18px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 8px;
-  letter-spacing: 1px;
+  font-weight: 600;
 }
 
-.testimonial-text {
-  font-size: 14px;
-  color: #7a8a9a;
-  line-height: 1.7;
+.step-item p {
   margin: 0;
-  font-style: italic;
+  color: var(--mb-text-muted);
+  font-size: 14px;
+  line-height: 1.8;
 }
 
-/* ===== 常见问题区 ===== */
-.faq-section {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 0 24px 100px;
-  text-align: center;
+.boundary-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(520px, 1.1fr);
+  gap: 70px;
+  align-items: start;
+  width: 100%;
+  padding: 88px max(24px, calc((100vw - 1180px) / 2));
+  border-top: 1px solid var(--mb-border);
+  border-bottom: 1px solid var(--mb-border);
+  background: #edeae2;
 }
 
-.faq-section .section-title {
-  margin-bottom: 4px;
+.boundary-copy > p:last-child {
+  margin: 20px 0 0;
+  color: var(--mb-text-secondary);
+  font-size: 14px;
+  line-height: 1.85;
 }
 
-.faq-subtitle {
-  font-size: 15px;
-  color: #A0B0C0;
-  margin: 0 0 44px;
-  letter-spacing: 1px;
-}
-
-.faq-container {
-  text-align: left;
-}
-
-/* el-collapse 卡片样式覆盖 */
-.faq-container :deep(.el-collapse) {
-  border: none;
-}
-
-.faq-container :deep(.el-collapse-item) {
-  display: block;
-  background: #ffffff;
-  border: 1px solid #E8ECF1;
+.boundary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--mb-border-strong);
   border-radius: 12px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(108, 155, 207, 0.06);
-  transition: all 0.3s ease;
+  background: var(--mb-border-strong);
   overflow: hidden;
 }
 
-.faq-container :deep(.el-collapse-item:hover) {
-  border-color: #C5D9F0;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(108, 155, 207, 0.12);
+.boundary-column {
+  padding: 24px;
+  background: var(--mb-card);
 }
 
-.faq-container :deep(.el-collapse-item__header) {
+.boundary-column-muted {
+  background: #f8f5ee;
+}
+
+.boundary-column h3 {
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.boundary-column ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boundary-column li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.boundary-column .el-icon {
+  margin-top: 2px;
+  color: var(--mb-primary);
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+.boundary-column-muted li > span {
+  color: var(--mb-text-muted);
+}
+
+.faq-section {
+  padding-bottom: 96px;
+}
+
+.faq-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
+  gap: 70px;
+  align-items: start;
+}
+
+.faq-intro {
+  position: sticky;
+  top: 104px;
+}
+
+.faq-list {
+  border-top: 1px solid var(--mb-border-strong);
+  border-bottom: 1px solid var(--mb-border-strong);
+}
+
+.faq-list :deep(.el-collapse-item__header) {
   height: auto;
-  min-height: 52px;
-  padding: 12px 20px;
-  line-height: 1.5;
-  border: none;
-  cursor: pointer;
-  background: #ffffff;
-  transition: background 0.3s ease;
+  min-height: 72px;
+  padding: 18px 4px;
+  border-bottom-color: var(--mb-border);
+  background: transparent;
+  color: var(--mb-text);
+  font-size: 14px;
+  font-weight: 550;
 }
 
-.faq-container :deep(.el-collapse-item__header:hover) {
-  background: #F5F9FF;
+.faq-list :deep(.el-collapse-item__header:hover) {
+  color: var(--mb-primary);
 }
 
-.faq-item-header {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 10px;
+.faq-list :deep(.el-collapse-item__wrap) {
+  border-bottom-color: var(--mb-border);
+  background: transparent;
 }
 
-.faq-item-icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
+.faq-list :deep(.el-collapse-item__content) {
+  padding: 0 40px 22px 4px;
+  color: var(--mb-text-secondary);
+  font-size: 14px;
+  line-height: 1.85;
 }
 
-.faq-item-title {
+.faq-list :deep(.el-collapse-item__content p) {
+  margin: 0;
+}
+
+.faq-question {
   flex: 1;
-  font-size: 15px;
-  font-weight: 500;
-  color: #303133;
   text-align: left;
 }
 
 .faq-arrow {
-  flex-shrink: 0;
-  transition: transform 0.3s ease;
-  color: #A0B0C0;
+  margin-left: 16px;
+  color: var(--mb-text-muted);
 }
 
-.faq-container :deep(.el-collapse-item.is-active) .faq-arrow {
-  transform: rotate(180deg);
+.closing-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  width: min(100% - 48px, 1180px);
+  margin: 0 auto 104px;
+  padding: 48px 52px;
+  border: 1px solid var(--mb-border);
+  border-radius: 12px;
+  background: var(--mb-card);
 }
 
-.faq-container :deep(.el-collapse-item__wrap) {
-  border: none;
-  background: #FAFBFC;
+.closing-section h2 {
+  font-size: clamp(28px, 3vw, 40px);
 }
 
-.faq-container :deep(.el-collapse-item__content) {
-  padding: 16px 20px;
+.closing-section p:last-child {
+  margin: 12px 0 0;
+  color: var(--mb-text-muted);
   font-size: 14px;
-  color: #606266;
-  line-height: 1.8;
-  background: #FAFBFC;
-  border-top: 1px solid #F0F2F5;
 }
 
-.faq-answer {
+.closing-section :deep(.el-button) {
+  height: 46px;
+  padding: 0 20px;
+  flex: 0 0 auto;
+}
+
+.site-footer {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 28px;
+  align-items: center;
+  width: min(100% - 48px, 1180px);
+  margin: 0 auto;
+  padding: 28px 0 34px;
+  border-top: 1px solid var(--mb-border);
+}
+
+.site-footer p {
   margin: 0;
-  font-size: 14px;
-  color: #606266;
-  line-height: 1.8;
+  color: var(--mb-text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
 }
 
+.site-footer > span {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
 
-/* ===== 响应式 - 新区块 ===== */
-@media (max-width: 820px) {
-  .steps-grid {
+/* Layered parallax backdrop */
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-backdrop {
+  position: absolute;
+  top: -80px;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  height: 900px;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.hero-backdrop svg {
+  width: 100%;
+  height: 100%;
+}
+
+.bridge-line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.bridge-line-main {
+  stroke: #b8c6bf;
+  stroke-width: 1.15;
+  opacity: 0.52;
+}
+
+.bridge-line-soft {
+  stroke: #cbd4cf;
+  stroke-width: 1;
+  opacity: 0.32;
+}
+
+.bridge-line-grid {
+  stroke: #d8ddd8;
+  stroke-width: 0.75;
+  opacity: 0.24;
+}
+
+.hero-copy,
+.hero-visual {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-copy {
+  will-change: transform;
+}
+
+.hero-visual {
+  --parallax-y: 0px;
+  will-change: transform;
+}
+/* Homepage motion */
+.hero-copy > * { animation: mb-home-rise 0.55s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.hero-copy > *:nth-child(1) { animation-delay: 0.04s; }
+.hero-copy > *:nth-child(2) { animation-delay: 0.1s; }
+.hero-copy > *:nth-child(3) { animation-delay: 0.16s; }
+.hero-copy > *:nth-child(4) { animation-delay: 0.22s; }
+.hero-copy > *:nth-child(5) { animation-delay: 0.28s; }
+.hero-visual { animation: mb-home-in 0.75s 0.18s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.site-nav a { position: relative; }
+.site-nav a::after { content: ""; position: absolute; right: 0; bottom: -5px; left: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 0.2s ease; }
+.site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+.trend-line { stroke-dasharray: 900; stroke-dashoffset: 900; animation: mb-chart-draw 1.5s 0.6s ease forwards; }
+.privacy-note { animation: mb-soft-float 4.2s ease-in-out infinite alternate; }
+.button-arrow { transition: transform 0.16s ease; }
+.hero-actions :deep(.el-button:hover) .button-arrow,
+.closing-section :deep(.el-button:hover) .button-arrow { transform: translateX(3px); }
+.feature-card, .step-item, .trust-strip > div { transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease; }
+.feature-card:hover { transform: translateY(-2px); border-color: var(--mb-border-strong); }
+.trust-strip > div:hover { background: #fdfbf6; }
+@keyframes mb-home-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes mb-home-in { from { opacity: 0; transform: translate3d(0, calc(16px + var(--parallax-y, 0px)), 0) scale(0.985); } to { opacity: 1; transform: translate3d(0, var(--parallax-y, 0px), 0) scale(1); } }
+@keyframes mb-chart-draw { to { stroke-dashoffset: 0; } }
+/* Re-triggered module reveals */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 44px, 0) scale(0.985);
+  transition:
+    opacity 0.48s ease,
+    transform 0.62s cubic-bezier(0.22, 0.8, 0.3, 1);
+  transition-delay: 0ms;
+  will-change: opacity, transform;
+}
+
+.reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.boundary-copy.reveal {
+  transform: translate3d(-34px, 24px, 0);
+}
+
+.boundary-copy.reveal.is-revealed {
+  transform: translate3d(0, 0, 0);
+}
+
+.boundary-grid.reveal,
+.faq-list.reveal {
+  transform: translate3d(34px, 24px, 0);
+}
+
+.boundary-grid.reveal.is-revealed,
+.faq-list.reveal.is-revealed {
+  transform: translate3d(0, 0, 0);
+}
+
+.faq-intro.reveal {
+  transform: translate3d(-30px, 20px, 0);
+}
+
+.faq-intro.reveal.is-revealed {
+  transform: translate3d(0, 0, 0);
+}
+
+.trust-strip.reveal {
+  transform: translate3d(0, 34px, 0) scale(0.99);
+}
+
+.trust-strip.reveal.is-revealed {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal.is-revealed {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+@media (max-width: 1040px) {
+  .site-nav {
+    display: none;
+  }
+
+  .hero {
     grid-template-columns: 1fr;
-    gap: 20px;
+    gap: 44px;
+    padding-top: 64px;
   }
 
-  .testimonials-grid {
+  .hero-copy {
+    max-width: 760px;
+  }
+
+  .hero-visual {
+    max-width: 680px;
+  }
+
+  .feature-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
+    grid-template-rows: auto;
   }
 
-  .steps-section {
-    padding: 60px 20px 80px;
+  .feature-card-primary {
+    grid-row: auto;
   }
 
-  .testimonials-section {
-    padding: 0 20px 80px;
+  .boundary-section {
+    grid-template-columns: 1fr;
+    gap: 40px;
   }
 
-  .faq-section {
-    padding: 0 20px 80px;
+  .faq-layout {
+    grid-template-columns: 1fr;
+    gap: 38px;
+  }
+
+  .faq-intro {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero-backdrop { opacity: 0.62; }
+
+  .header-inner,
+  .hero,
+  .trust-strip,
+  .section,
+  .closing-section,
+  .site-footer {
+    width: min(100% - 32px, 1180px);
+  }
+
+  .header-inner {
+    height: 64px;
+  }
+
+  .header-actions :deep(.el-button:first-child) {
+    display: none;
+  }
+
+  .hero {
+    min-height: auto;
+    padding: 48px 0 64px;
+  }
+
+  .hero h1 {
+    font-size: clamp(40px, 12vw, 54px);
+    letter-spacing: -1.4px;
+  }
+
+  .hero-lede {
+    font-size: 14px;
+  }
+
+  .hero-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .trust-list {
+    display: grid;
+  }
+
+  .preview-content {
+    padding: 18px;
+  }
+
+  .privacy-note {
+    right: 8px;
+  }
+
+  .trust-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .section {
+    padding: 76px 0;
+  }
+
+  .feature-card {
+    padding: 22px;
+  }
+
+  .step-grid {
+    grid-template-columns: 1fr;
+    gap: 30px;
   }
 
   .step-number {
-    font-size: 44px;
-  }
-}
-
-@media (max-width: 480px) {
-  .step-icon {
-    font-size: 32px;
+    margin-bottom: 16px;
   }
 
-  .step-title {
-    font-size: 18px;
+  .boundary-section {
+    padding: 72px 16px;
+  }
+
+  .boundary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .faq-list :deep(.el-collapse-item__header) {
+    min-height: 64px;
+    font-size: 14px;
+  }
+
+  .closing-section {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 72px;
+    padding: 30px 24px;
+  }
+
+  .site-footer {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 16px;
+  }
+
+  .site-footer p {
+    text-align: left;
   }
 }
 </style>

@@ -3,7 +3,7 @@ import CommunicationChat from "./CommunicationChat.vue";
 
 const visible = defineModel<boolean>({ default: false });
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     alertId?: number;
     peerName?: string;

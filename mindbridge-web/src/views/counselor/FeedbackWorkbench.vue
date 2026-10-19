@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Bell, Paperclip, Refresh, Search, Switch } from "@element-plus/icons-vue";
+import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
 import {
   downloadFeedbackAttachment,
   getCounselorOptions,
@@ -15,6 +16,7 @@ import {
 } from "@/api/feedback";
 import type { CounselorOption, FeedbackAttachment, FeedbackDetail, FeedbackStats, FeedbackSummary } from "@/api/feedback";
 
+type StatusTone = "neutral" | "info" | "primary" | "success" | "warning" | "danger";
 const loading = ref(false);
 const rows = ref<FeedbackSummary[]>([]);
 const stats = ref<FeedbackStats>({ total: 0, pending: 0, read: 0, replied: 0, processed: 0, averageOverallScore: 0 });
@@ -32,7 +34,7 @@ const dateRange = ref<[string, string] | null>(null);
 const role = localStorage.getItem("role") || "counselor";
 const isAdmin = computed(() => role === "admin");
 const statusText: Record<string, string> = { pending: "待处理", read: "已读", replied: "已回复", processed: "已处理" };
-const statusType: Record<string, string> = { pending: "warning", read: "info", replied: "primary", processed: "success" };
+const statusType: Record<string, StatusTone> = { pending: "warning", read: "info", replied: "primary", processed: "success" };
 
 function formatTime(value?: string) { return value ? value.replace("T", " ").slice(0, 16) : "—"; }
 
@@ -173,7 +175,7 @@ onMounted(loadAll);
       <el-table-column prop="counselorName" label="疏导师" width="120" />
       <el-table-column label="总体评分" width="120"><template #default="{ row }"><el-rate :model-value="row.overallScore" disabled /></template></el-table-column>
       <el-table-column prop="comment" label="文字意见" min-width="180" show-overflow-tooltip />
-      <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType[row.status] as any">{{ statusText[row.status] }}</el-tag></template></el-table-column>
+      <el-table-column label="状态" width="100"><template #default="{ row }"><AppStatusBadge :tone="statusType[row.status] as StatusTone">{{ statusText[row.status] }}</AppStatusBadge></template></el-table-column>
       <el-table-column label="更新时间" width="150"><template #default="{ row }">{{ formatTime(row.updateTime) }}</template></el-table-column>
       <el-table-column label="操作" width="220" fixed="right"><template #default="{ row }">
         <el-button link type="primary" @click="openDetail(row)">查看沟通</el-button>
@@ -185,7 +187,7 @@ onMounted(loadAll);
       <template v-if="detail">
         <div class="detail-head">
           <div><strong>案例 #{{ detail.alertId }}</strong><span>{{ isAdmin ? detail.userCode : detail.anonymousUserLabel }}</span><span>{{ detail.counselorName }}</span></div>
-          <div><el-tag v-if="detail.status" :type="statusType[detail.status] as any">{{ statusText[detail.status] }}</el-tag><el-button v-if="isAdmin" size="small" :icon="Switch" @click="handleTransfer">转派</el-button></div>
+          <div><AppStatusBadge v-if="detail.status" :tone="statusType[detail.status] as StatusTone">{{ statusText[detail.status] }}</AppStatusBadge><el-button v-if="isAdmin" size="small" :icon="Switch" @click="handleTransfer">转派</el-button></div>
         </div>
         <div class="rating-summary"><span>总体 {{ detail.overallScore }}</span><span>响应 {{ detail.responseSpeedScore }}</span><span>专业 {{ detail.professionalismScore }}</span><span>沟通 {{ detail.communicationScore }}</span><span>帮助 {{ detail.helpfulnessScore }}</span></div>
         <p v-if="detail.comment" class="comment-box">{{ detail.comment }}</p>
@@ -222,7 +224,7 @@ onMounted(loadAll);
 </template>
 
 <style scoped>
-.feedback-workbench{max-width:1320px;margin:0 auto}.page-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.page-head h2{margin:0}.page-head p{margin:6px 0 0;color:#909399;font-size:13px}.stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}.stat-grid :deep(.el-card__body){display:flex;flex-direction:column;gap:6px}.stat-grid span{font-size:13px;color:#909399}.stat-grid strong{font-size:24px;color:#303133}.stat-grid .warning{color:#e6a23c}.stat-grid .success{color:#67c23a}.filter-card{margin-bottom:14px}.filter-card :deep(.el-card__body){display:flex;gap:10px;flex-wrap:wrap}.detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.detail-head div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rating-summary{display:flex;gap:12px;margin:14px 0;color:#606266}.comment-box{background:#f7f9fb;padding:10px;border-radius:8px;white-space:pre-wrap}.message-list{max-height:340px;overflow:auto;margin-top:12px}.message{margin-bottom:12px}.message.user{text-align:left}.message.counselor,.message.admin{text-align:right}.message-meta{font-size:12px;color:#909399}.message-bubble{display:inline-block;text-align:left;background:#f4f7fa;border-radius:10px;padding:8px 12px;max-width:80%;white-space:pre-wrap}.message.user .message-bubble{background:#f4f7fa}.message.counselor .message-bubble,.message.admin .message-bubble{background:#e8f4fd}.message.system{text-align:center}.message.system .message-bubble{font-size:12px;background:#fafafa}.attachment-list{display:flex;flex-direction:column;gap:4px;margin-top:5px}.attachment-list button{border:0;background:transparent;color:#6c9bcf;text-align:left;cursor:pointer;padding:0}.reply-box{border-top:1px solid #ebeef5;padding-top:12px}.reply-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.file-picker{display:inline-flex;gap:5px;align-items:center;border:1px dashed #a9c6e2;color:#6c9bcf;border-radius:8px;padding:7px 10px;cursor:pointer}.file-picker input{display:none}.file-chip{background:#f5f7fa;padding:5px 8px;border-radius:6px;font-size:12px}.locked-tip{text-align:center;color:#909399;padding:12px}@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+.feedback-workbench{max-width:1320px;margin:0 auto}.page-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.page-head h2{margin:0}.page-head p{margin:6px 0 0;color:#6b7973;font-size: 14px}.stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}.stat-grid :deep(.el-card__body){display:flex;flex-direction:column;gap:6px}.stat-grid span{font-size: 14px;color:#6b7973}.stat-grid strong{font-size: 24px;color:#1f2d2a}.stat-grid .warning{color:#a9773e}.stat-grid .success{color:#4f7f65}.filter-card{margin-bottom:14px}.filter-card :deep(.el-card__body){display:flex;gap:10px;flex-wrap:wrap}.detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.detail-head div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rating-summary{display:flex;gap:12px;margin:14px 0;color:#4f5f59}.comment-box{background:#f7f4ed;padding:10px;border-radius:8px;white-space:pre-wrap}.message-list{max-height:340px;overflow:auto;margin-top:12px}.message{margin-bottom:12px}.message.user{text-align:left}.message.counselor,.message.admin{text-align:right}.message-meta{font-size: 13px;color:#6b7973}.message-bubble{display:inline-block;text-align:left;background:#f7f4ed;border-radius:10px;padding:8px 12px;max-width:80%;white-space:pre-wrap}.message.user .message-bubble{background:#f7f4ed}.message.counselor .message-bubble,.message.admin .message-bubble{background:#dfeae5}.message.system{text-align:center}.message.system .message-bubble{font-size: 13px;background:#f7f4ed}.attachment-list{display:flex;flex-direction:column;gap:4px;margin-top:5px}.attachment-list button{border:0;background:transparent;color:#2f6b62;text-align:left;cursor:pointer;padding:0}.reply-box{border-top:1px solid #dfe4de;padding-top:12px}.reply-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.file-picker{display:inline-flex;gap:5px;align-items:center;border:1px dashed #b7cbc5;color:#2f6b62;border-radius:8px;padding:7px 10px;cursor:pointer}.file-picker input{display:none}.file-chip{background:#f7f4ed;padding:5px 8px;border-radius:6px;font-size: 13px}.locked-tip{text-align:center;color:#6b7973;padding:12px}@media(max-width:1100px){.stat-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
 
 .feedback-attention {
   display: flex;
@@ -238,7 +240,7 @@ onMounted(loadAll);
 
 .feedback-attention div { flex: 1; min-width: 0; }
 .feedback-attention strong { display: block; color: var(--mb-text); font-size: 14px; }
-.feedback-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+.feedback-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 13px; }
 
 @media (max-width: 768px) {
   .feedback-attention { align-items: flex-start; flex-wrap: wrap; }

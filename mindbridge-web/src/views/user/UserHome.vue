@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { useUserStore } from "@/stores/user";
 
 const userStore = useUserStore();
@@ -22,7 +22,7 @@ const userStore = useUserStore();
 }
 
 .welcome-card {
-  background: linear-gradient(135deg, rgba(108, 155, 207, 0.06), rgba(125, 206, 160, 0.06));
+  background: var(--mb-surface-muted);
   border-radius: 16px;
   padding: 48px 40px;
   text-align: center;
@@ -31,12 +31,12 @@ const userStore = useUserStore();
 .welcome-title {
   font-size: 28px;
   font-weight: 700;
-  color: #2c3e50;
+  color: #1f2d2a;
   margin: 0 0 12px;
 }
 
 .welcome-name {
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: var(--mb-primary);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -47,4 +47,11 @@ const userStore = useUserStore();
   color: #7a8a9a;
   margin: 0;
 }
+
+/* Final visual pass */
+.user-home { max-width: 980px; }
+.welcome-card { padding: 38px 34px; border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-card); text-align: left; }
+.welcome-title { color: var(--mb-text); font-size: 26px; font-weight: 650; letter-spacing: -0.4px; }
+.welcome-name { color: var(--mb-primary); -webkit-text-fill-color: currentColor; }
+.welcome-desc { color: var(--mb-text-muted); font-size: 14px; }
 </style>

@@ -29,11 +29,11 @@ const SCALE_NAMES: Record<string, string> = {
 };
 
 const RISK_META: Record<string, { label: string; color: string; bgColor: string }> = {
-  normal:            { label: "无异常", color: "#7DCEA0", bgColor: "rgba(125, 206, 160, 0.12)" },
-  mild:              { label: "轻度",   color: "#FFD93D", bgColor: "rgba(255, 217, 61, 0.12)" },
-  moderate:          { label: "中度",   color: "#E6A23C", bgColor: "rgba(230, 162, 60, 0.12)" },
-  "moderately-severe": { label: "中重度", color: "#F56C6C", bgColor: "rgba(245, 108, 108, 0.12)" },
-  severe:            { label: "重度",   color: "#e74c3c", bgColor: "rgba(231, 76, 60, 0.12)" },
+  normal:            { label: "无异常", color: "#4f7f65", bgColor: "rgba(79, 127, 101, 0.12)" },
+  mild:              { label: "轻度",   color: "#b58b3d", bgColor: "rgba(255, 217, 61, 0.12)" },
+  moderate:          { label: "中度",   color: "#a9773e", bgColor: "rgba(230, 162, 60, 0.12)" },
+  "moderately-severe": { label: "中重度", color: "#b5443e", bgColor: "rgba(181, 68, 62, 0.12)" },
+  severe:            { label: "重度",   color: "#b5443e", bgColor: "rgba(231, 76, 60, 0.12)" },
 };
 
 async function fetchRecord() {
@@ -87,18 +87,18 @@ function initGauge() {
         axisLine: {
           lineStyle: {
             width: 18,
-            color: [[0.3, "#7DCEA0"], [0.5, "#FFD93D"], [0.75, "#E6A23C"], [1, "#F56C6C"]],
+            color: [[0.3, "#4f7f65"], [0.5, "#b58b3d"], [0.75, "#a9773e"], [1, "#b5443e"]],
           },
         },
-        pointer: { length: "60%", width: 5, itemStyle: { color: "#6C9BCF" } },
+        pointer: { length: "60%", width: 5, itemStyle: { color: "#2f6b62" } },
         axisTick: { length: 8, lineStyle: { color: "auto", width: 1.5 } },
         splitLine: { length: 14, lineStyle: { color: "auto", width: 2 } },
-        axisLabel: { color: "#606266", fontSize: 12, distance: -28, formatter: "{value}" },
+        axisLabel: { color: "#4f5f59", fontSize: 12, distance: -28, formatter: "{value}" },
         detail: {
           valueAnimation: true,
           fontSize: 28,
           fontWeight: 700,
-          color: "#2c3e50",
+          color: "#1f2d2a",
           formatter: "{value} 分",
           offsetCenter: [0, "20%"],
         },
@@ -140,7 +140,7 @@ function showHelp() {
       <p>全国心理援助热线：<strong>400-161-9995</strong></p>
       <p>北京心理危机研究与干预中心：<strong>010-82951332</strong></p>
       <p>生命热线：<strong>400-821-1215</strong></p>
-      <p style="font-size:13px;color:#909399;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
+      <p style="font-size: 14px;color:#6b7973;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
     </div>`,
     "专业帮助",
     { dangerouslyUseHTMLString: true, confirmButtonText: "我知道了" }
@@ -235,7 +235,7 @@ onMounted(() => {
   border-radius: 16px;
   padding: 80px 28px;
   text-align: center;
-  color: #8a9aac;
+  color: #6b7973;
   font-size: 14px;
 }
 
@@ -243,7 +243,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.92);
   border-radius: 16px;
   padding: 32px 28px 28px;
-  box-shadow: 0 2px 12px rgba(108, 155, 207, 0.06);
+  box-shadow: 0 2px 12px rgba(47, 107, 98, 0.06);
 }
 
 /* ===== 头部 ===== */
@@ -257,13 +257,13 @@ onMounted(() => {
 .result-title {
   font-size: 22px;
   font-weight: 700;
-  color: #2c3e50;
+  color: #1f2d2a;
   margin: 0 0 4px;
 }
 
 .result-date {
-  font-size: 13px;
-  color: #8a9aac;
+  font-size: 14px;
+  color: #6b7973;
   margin: 0;
 }
 
@@ -288,20 +288,20 @@ onMounted(() => {
   margin-top: 24px;
   padding: 20px;
   border-radius: 12px;
-  background: rgba(108, 155, 207, 0.05);
-  border-left: 4px solid #6c9bcf;
+  background: rgba(47, 107, 98, 0.05);
+  border-left: 4px solid #2f6b62;
 }
 
 .interpretation-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: #6c9bcf;
+  color: #2f6b62;
   margin: 0 0 8px;
 }
 
 .interpretation-text {
   font-size: 15px;
-  color: #303133;
+  color: #1f2d2a;
   line-height: 1.8;
   margin: 0;
 }
@@ -317,25 +317,25 @@ onMounted(() => {
 .info-item {
   padding: 14px 16px;
   border-radius: 10px;
-  background: #fafbfc;
-  border: 1px solid #e8ecf1;
+  background: #fffdf9;
+  border: 1px solid #dfe4de;
 }
 
 .info-label {
-  font-size: 12px;
-  color: #a0b0c0;
+  font-size: 13px;
+  color: #6b7973;
   margin: 0 0 4px;
 }
 
 .info-value {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2d2a;
   margin: 0;
 }
 
 .info-value.score-value {
-  color: #6c9bcf;
+  color: #2f6b62;
   font-size: 20px;
 }
 
@@ -395,14 +395,33 @@ onMounted(() => {
   border-radius: 50%;
   color: #fff;
   background: var(--mb-primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
-.action-item strong { color: var(--mb-text); font-size: 13px; }
-.action-item p { margin: 5px 0 0; color: var(--mb-text-secondary); font-size: 12px; line-height: 1.6; }
+.action-item strong { color: var(--mb-text); font-size: 14px; }
+.action-item p { margin: 5px 0 0; color: var(--mb-text-secondary); font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 680px) {
   .action-plan-head { align-items: flex-start; flex-direction: column; }
   .action-grid { grid-template-columns: 1fr; }
-}</style>
+}
+/* Final visual pass */
+.result-page { max-width: 780px; }
+.result-card, .loading-card, .empty-card { border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-card); box-shadow: none; }
+.result-card { padding: 28px; }
+.result-title { color: var(--mb-text); font-size: 24px; font-weight: 650; }
+.result-date { color: var(--mb-text-muted); }
+.risk-badge { border-radius: 4px; font-size: 14px; }
+.interpretation-card { margin-top: 20px; padding: 18px; border: 1px solid var(--mb-border); border-left: 3px solid var(--mb-primary); border-radius: 6px; background: var(--mb-primary-soft); }
+.interpretation-label { color: var(--mb-primary-dark); }
+.interpretation-text { color: var(--mb-text-secondary); font-size: 14px; }
+.info-grid { gap: 10px; }
+.info-item { padding: 13px 14px; border-radius: 8px; background: var(--mb-surface-muted); border: 1px solid var(--mb-border); }
+.info-label { color: var(--mb-text-muted); }
+.info-value { color: var(--mb-text); font-size: 15px; }
+.info-value.score-value { color: var(--mb-primary); }
+.action-plan { padding: 18px; border-radius: var(--mb-radius); background: var(--mb-card); }
+.action-item { border-radius: 8px; background: var(--mb-surface-muted); }
+.action-item > span { border-radius: 6px; background: var(--mb-primary); }
+</style>

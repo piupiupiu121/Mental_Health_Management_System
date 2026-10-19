@@ -3,7 +3,10 @@ package com.mindbridge.controller;
 import com.mindbridge.dto.CheckinRequest;
 import com.mindbridge.entity.EmotionCheckin;
 import com.mindbridge.service.EmotionCheckinService;
+import com.mindbridge.service.EmotionRiskAssessmentService;
 import com.mindbridge.util.JwtUtil;
+import com.mindbridge.vo.EmotionCheckinResultVO;
+import com.mindbridge.vo.EmotionRiskAssessmentVO;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -26,6 +29,9 @@ public class EmotionController {
     private EmotionCheckinService emotionCheckinService;
 
     @Autowired
+    private EmotionRiskAssessmentService emotionRiskAssessmentService;
+
+    @Autowired
     private JwtUtil jwtUtil;
 
     /**
@@ -44,7 +50,7 @@ public class EmotionController {
      * 提交情绪打卡
      */
     @PostMapping("/checkin")
-    public Result<EmotionCheckin> checkin(@Valid @RequestBody CheckinRequest req, HttpServletRequest request) {
+    public Result<EmotionCheckinResultVO> checkin(@Valid @RequestBody CheckinRequest req, HttpServletRequest request) {
         Long userId = getCurrentUserId(request);
 
         EmotionCheckin checkin = new EmotionCheckin();
@@ -55,13 +61,25 @@ public class EmotionController {
         checkin.setDiaryImage(req.getDiaryImage());
 
         EmotionCheckin saved = emotionCheckinService.addCheckin(checkin, userId);
-        return Result.success(saved);
+        EmotionCheckinResultVO result = new EmotionCheckinResultVO();
+        result.setCheckin(saved);
+        result.setAssessment(emotionRiskAssessmentService.evaluateAndRecord(saved, userId));
+        return Result.success(result);
     }
 
     /**
      * GET /api/emotion/today
      * 查询当前用户今天的打卡记录
      */
+    /**
+     * GET /api/emotion/risk/latest
+     * 获取当前用户最近一次情绪风险判断。
+     */
+    @GetMapping("/risk/latest")
+    public Result<EmotionRiskAssessmentVO> getLatestRisk(HttpServletRequest request) {
+        Long userId = getCurrentUserId(request);
+        return Result.success(emotionRiskAssessmentService.getLatestAssessment(userId));
+    }
     @GetMapping("/today")
     public Result<EmotionCheckin> getTodayCheckin(HttpServletRequest request) {
         Long userId = getCurrentUserId(request);

@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 /**
  * 预警记录实体类
- * 对应表 alert_record，由 AI 风险检测触发，供疏导师端「预警工作台」使用
+ * 对应表 alert_record，统一承载聊天、情绪打卡等风险预警。
  */
 @Data
 @TableName("alert_record")
@@ -26,8 +26,17 @@ public class AlertRecord {
     /** 触发预警的对话消息ID */
     private Long messageId;
 
+    /** 来源类型: chat / emotion_checkin / assessment */
+    private String sourceType;
+
+    /** 来源记录ID */
+    private Long sourceId;
+
     /** 风险等级: high / medium / low */
     private String riskLevel;
+
+    /** 风险分值 0-100 */
+    private Integer riskScore;
 
     /** 状态: pending待处理 / processing处理中 / closed已结案 / ignored已忽略 */
     private String status;

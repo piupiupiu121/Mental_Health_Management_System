@@ -56,13 +56,14 @@ const recordsLoading = ref(false);
 const records = ref<FollowUpRecord[]>([]);
 
 // ===== 配置 =====
-const riskConfig: Record<string, { label: string; tag: string }> = {
+type StatusTone = "neutral" | "info" | "primary" | "success" | "warning" | "danger";
+const riskConfig: Record<string, { label: string; tag: StatusTone }> = {
   high: { label: "高风险", tag: "danger" },
   medium: { label: "中风险", tag: "warning" },
   low: { label: "低风险", tag: "info" },
 };
 
-const actionConfig: Record<string, { label: string; tag: string }> = {
+const actionConfig: Record<string, { label: string; tag: StatusTone }> = {
   FOLLOW_UP: { label: "跟进记录", tag: "primary" },
   RETURN_VISIT: { label: "回访", tag: "success" },
   ESCALATION: { label: "转介升级", tag: "danger" },
@@ -329,9 +330,9 @@ onUnmounted(() => {
           <template #default="{ row }">
             <div class="case-cell">
               <span class="user-code">{{ row.userCode }}</span>
-              <el-tag :type="riskConfig[row.riskLevel]?.tag" size="small" effect="dark" round>
+              <AppStatusBadge :tone="riskConfig[row.riskLevel]?.tag" size="sm">
                 {{ riskConfig[row.riskLevel]?.label ?? row.riskLevel }}
-              </el-tag>
+              </AppStatusBadge>
             </div>
           </template>
         </el-table-column>
@@ -348,13 +349,13 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column label="回访提醒" width="170">
           <template #default="{ row }">
-            <el-tag v-if="row.remindDue" type="danger" effect="dark" round>
+            <AppStatusBadge v-if="row.remindDue" tone="danger">
               <el-icon style="vertical-align: -2px"><Bell /></el-icon>
               已逾期
-            </el-tag>
-            <el-tag v-else-if="row.nextRemindAt" type="warning" effect="plain" round>
+            </AppStatusBadge>
+            <AppStatusBadge v-else-if="row.nextRemindAt" tone="warning">
               {{ formatTime(row.nextRemindAt) }}
-            </el-tag>
+            </AppStatusBadge>
             <span v-else class="muted">未安排</span>
           </template>
         </el-table-column>
@@ -463,9 +464,9 @@ onUnmounted(() => {
     <el-dialog v-model="recordsDialog" title="跟进记录" width="620px" destroy-on-close>
       <div v-loading="recordsLoading" class="records-list">
         <div v-for="r in records" :key="r.id" class="record-item">
-          <el-tag :type="actionConfig[r.actionType]?.tag" size="small" effect="dark">
+          <AppStatusBadge :tone="actionConfig[r.actionType]?.tag" size="sm">
             {{ actionConfig[r.actionType]?.label ?? r.actionType }}
-          </el-tag>
+          </AppStatusBadge>
           <div class="record-main">
             <p class="record-content">{{ r.content || "—" }}</p>
             <p v-if="r.referralResource" class="record-referral">转介资源：{{ r.referralResource }}</p>
@@ -498,13 +499,13 @@ onUnmounted(() => {
 .page-title {
   font-size: 22px;
   font-weight: 700;
-  color: #303133;
+  color: #1f2d2a;
   margin: 0 0 6px;
 }
 
 .page-subtitle {
-  font-size: 13px;
-  color: #909399;
+  font-size: 14px;
+  color: #6b7973;
   margin: 0;
 }
 
@@ -519,25 +520,25 @@ onUnmounted(() => {
   background: #fff;
   border-radius: 12px;
   padding: 16px 18px;
-  border: 1px solid rgba(108, 155, 207, 0.10);
+  border: 1px solid rgba(47, 107, 98, 0.10);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
 }
 
 .stat-label {
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7973;
 }
 
 .stat-value {
   font-size: 26px;
   font-weight: 700;
-  color: #303133;
+  color: #1f2d2a;
   margin-top: 4px;
 }
 
-.stat-card.warn .stat-value { color: #e6a23c; }
-.stat-card.ok .stat-value { color: #67c23a; }
-.stat-card.unread .stat-value { color: #f56c6c; }
+.stat-card.warn .stat-value { color: #a9773e; }
+.stat-card.ok .stat-value { color: #4f7f65; }
+.stat-card.unread .stat-value { color: #b5443e; }
 
 .tab-bar {
   display: flex;
@@ -548,28 +549,28 @@ onUnmounted(() => {
 .tab-btn {
   border: none;
   background: #fff;
-  color: #606266;
+  color: #4f5f59;
   padding: 7px 16px;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 13px;
-  border: 1px solid rgba(108, 155, 207, 0.12);
+  font-size: 14px;
+  border: 1px solid rgba(47, 107, 98, 0.12);
   transition: all 0.2s;
 }
 
 .tab-btn.active {
-  background: rgba(108, 155, 207, 0.10);
-  color: #6c9bcf;
+  background: rgba(47, 107, 98, 0.10);
+  color: #2f6b62;
   font-weight: 600;
 }
 
 .tab-count {
   display: inline-block;
   margin-left: 5px;
-  background: #f56c6c;
+  background: #b5443e;
   color: #fff;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 13px;
   padding: 0 6px;
   line-height: 16px;
 }
@@ -578,7 +579,7 @@ onUnmounted(() => {
   background: #fff;
   border-radius: 14px;
   padding: 8px 16px 16px;
-  border: 1px solid rgba(108, 155, 207, 0.08);
+  border: 1px solid rgba(47, 107, 98, 0.08);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
 
@@ -591,7 +592,7 @@ onUnmounted(() => {
 
 .user-code {
   font-weight: 600;
-  color: #6c9bcf;
+  color: #2f6b62;
   font-family: "Consolas", monospace;
 }
 
@@ -603,16 +604,16 @@ onUnmounted(() => {
 
 .action-tag {
   align-self: flex-start;
-  font-size: 11px;
-  color: #6c9bcf;
-  background: rgba(108, 155, 207, 0.10);
+  font-size: 13px;
+  color: #2f6b62;
+  background: rgba(47, 107, 98, 0.10);
   border-radius: 4px;
   padding: 1px 6px;
 }
 
 .follow-text {
-  font-size: 13px;
-  color: #606266;
+  font-size: 14px;
+  color: #4f5f59;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -621,12 +622,12 @@ onUnmounted(() => {
 }
 
 .follow-time {
-  font-size: 11px;
-  color: #c0c4cc;
+  font-size: 13px;
+  color: #8a9691;
 }
 
 .muted {
-  color: #c0c4cc;
+  color: #8a9691;
 }
 
 .badge-spacer {
@@ -659,20 +660,20 @@ onUnmounted(() => {
   margin: 0;
   font-size: 14px;
   line-height: 1.7;
-  color: #303133;
+  color: #1f2d2a;
   white-space: pre-wrap;
 }
 
 .record-referral {
   margin: 6px 0 0;
   font-size: 12.5px;
-  color: #e6a23c;
+  color: #a9773e;
 }
 
 .record-meta {
   display: flex;
   gap: 12px;
-  font-size: 11px;
+  font-size: 13px;
   color: #b3b8c0;
   margin-top: 6px;
 }
@@ -698,7 +699,7 @@ onUnmounted(() => {
 
 .followup-attention div { flex: 1; min-width: 0; }
 .followup-attention strong { display: block; color: var(--mb-text); font-size: 14px; }
-.followup-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 12px; }
+.followup-attention span { display: block; margin-top: 4px; color: var(--mb-text-muted); font-size: 13px; }
 
 @media (max-width: 768px) {
   .followup-attention { align-items: flex-start; flex-wrap: wrap; }

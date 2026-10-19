@@ -28,7 +28,7 @@ function showEmergency() {
       <p>全国心理援助热线：<strong>400-161-9995</strong></p>
       <p>北京心理危机研究与干预中心：<strong>010-82951332</strong></p>
       <p>生命热线：<strong>400-821-1215</strong></p>
-      <p style="font-size:13px;color:#909399;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
+      <p style="font-size: 14px;color:#6b7973;">如遇紧急危险，请立即拨打 120 或前往就近医院急诊。</p>
     </div>`,
     "紧急帮助",
     { dangerouslyUseHTMLString: true, confirmButtonText: "我知道了" }
@@ -707,7 +707,7 @@ watch(
         <!-- 顶部状态栏 -->
         <div class="chat-header">
           <div class="header-left">
-            <el-icon :size="20" color="#6C9BCF"><ChatDotRound /></el-icon>
+            <el-icon :size="20" color="#2f6b62"><ChatDotRound /></el-icon>
             <span class="header-title">
               {{ currentSession?.title || "新的疏导对话" }}
             </span>
@@ -718,12 +718,12 @@ watch(
             <el-dropdown trigger="click" @command="handleStyleCommand" class="style-dropdown">
               <button class="style-select-btn" :class="{ 'style-switched': styleSwitched }">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="margin-right:6px;flex-shrink:0">
-                  <circle cx="8" cy="5" r="3" fill="#6C9BCF" opacity="0.3"/>
-                  <circle cx="5" cy="11" r="2" fill="#7DCEA0" opacity="0.3"/>
-                  <circle cx="11" cy="11" r="2" fill="#6C9BCF" opacity="0.3"/>
+                  <circle cx="8" cy="5" r="3" fill="#2f6b62" opacity="0.3"/>
+                  <circle cx="5" cy="11" r="2" fill="#4f7f65" opacity="0.3"/>
+                  <circle cx="11" cy="11" r="2" fill="#2f6b62" opacity="0.3"/>
                 </svg>
                 <span class="style-select-text">{{ selectedStyle }}</span>
-                <el-icon :size="14" style="margin-left:4px;color:#b0b8c4"><ArrowDown /></el-icon>
+                <el-icon :size="14" style="margin-left:4px;color:#8a9691"><ArrowDown /></el-icon>
               </button>
               <template #dropdown>
                 <el-dropdown-menu class="style-menu">
@@ -737,7 +737,7 @@ watch(
                       <div class="style-item-title">{{ styleName }}</div>
                       <div class="style-item-desc">{{ styleDescMap[styleName] }}</div>
                     </div>
-                    <el-icon v-if="selectedStyle === styleName" :size="16" color="#6C9BCF"><Check /></el-icon>
+                    <el-icon v-if="selectedStyle === styleName" :size="16" color="#2f6b62"><Check /></el-icon>
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -770,11 +770,11 @@ watch(
           <div v-if="messages.length === 0" class="message-greeting">
             <div class="greeting-icon">
               <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-                <circle cx="28" cy="28" r="26" fill="#6C9BCF" opacity="0.10" />
-                <circle cx="28" cy="28" r="18" fill="#7DCEA0" opacity="0.15" />
+                <circle cx="28" cy="28" r="26" fill="#2f6b62" opacity="0.10" />
+                <circle cx="28" cy="28" r="18" fill="#4f7f65" opacity="0.15" />
                 <path d="M28 16 L28 24 M28 32 L28 40 M18 28 L24 28 M32 28 L38 28"
-                  stroke="#6C9BCF" stroke-width="2" stroke-linecap="round" opacity="0.5" />
-                <circle cx="28" cy="28" r="5" fill="#6C9BCF" opacity="0.6" />
+                  stroke="#2f6b62" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+                <circle cx="28" cy="28" r="5" fill="#2f6b62" opacity="0.6" />
               </svg>
             </div>
             <h3>开始你的疏导对话</h3>
@@ -810,7 +810,7 @@ watch(
                 <span v-if="msg.role === 'user'" class="user-avatar-text">
                   {{ userInitial }}
                 </span>
-                <el-icon v-else :size="20" color="#6C9BCF"><ChatDotRound /></el-icon>
+                <el-icon v-else :size="20" color="#2f6b62"><ChatDotRound /></el-icon>
               </div>
 
               <!-- 消息正文 -->
@@ -825,7 +825,7 @@ watch(
           <div v-if="isLoading" class="message-wrapper ai">
             <div class="message-bubble">
               <div class="msg-avatar ai">
-                <el-icon :size="20" color="#6C9BCF"><ChatDotRound /></el-icon>
+                <el-icon :size="20" color="#2f6b62"><ChatDotRound /></el-icon>
               </div>
               <div class="msg-content">
                 <div v-if="!listeningDone" class="listening-hint">
@@ -901,7 +901,7 @@ watch(
 .chat-page {
   display: flex;
   height: 100%;
-  background: linear-gradient(135deg, #f0f4f8 0%, #f8fafc 50%, #f0f4f8 100%);
+  background: var(--mb-bg);
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -918,7 +918,7 @@ watch(
   height: 52px;
   padding: 0 16px;
   background: #fff;
-  border-bottom: 1px solid rgba(108, 155, 207, 0.10);
+  border-bottom: 1px solid rgba(47, 107, 98, 0.10);
   align-items: center;
   gap: 10px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
@@ -933,21 +933,21 @@ watch(
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #606266;
+  color: #4f5f59;
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.2s;
 }
 
 .mobile-menu-btn:hover {
-  background: rgba(108, 155, 207, 0.08);
-  color: #6c9bcf;
+  background: rgba(47, 107, 98, 0.08);
+  color: #2f6b62;
 }
 
 .mobile-title {
   font-size: 16px;
   font-weight: 600;
-  color: #2c3e50;
+  color: #1f2d2a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -959,8 +959,6 @@ watch(
   inset: 0;
   z-index: 200;
   background: rgba(0, 0, 0, 0.30);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
   animation: fadeIn 0.2s ease;
 }
 
@@ -974,7 +972,7 @@ watch(
   width: 260px;
   min-width: 260px;
   background: #fff;
-  border-right: 1px solid rgba(108, 155, 207, 0.08);
+  border-right: 1px solid rgba(47, 107, 98, 0.08);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -983,7 +981,7 @@ watch(
 
 .sidebar-header {
   padding: 16px;
-  border-bottom: 1px solid #f0f2f5;
+  border-bottom: 1px solid #e7ebe6;
 }
 
 .new-chat-btn {
@@ -991,7 +989,7 @@ watch(
   height: 42px;
   border: none;
   border-radius: 21px;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+  background: var(--mb-primary);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -1006,7 +1004,7 @@ watch(
 
 .new-chat-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(108, 155, 207, 0.30);
+  box-shadow: 0 4px 14px rgba(47, 107, 98, 0.30);
   opacity: 0.93;
 }
 
@@ -1025,7 +1023,7 @@ watch(
 }
 
 .session-list::-webkit-scrollbar-thumb {
-  background: #d0d8e0;
+  background: #b8c2bd;
   border-radius: 2px;
 }
 
@@ -1035,14 +1033,14 @@ watch(
   align-items: center;
   justify-content: center;
   padding: 48px 20px;
-  color: #a0b0c0;
+  color: #6b7973;
   font-size: 14px;
   gap: 12px;
 }
 
 .empty-state p {
   margin: 0;
-  color: #b8c4d0;
+  color: #8a9691;
 }
 
 .session-item {
@@ -1055,11 +1053,11 @@ watch(
 }
 
 .session-item:hover {
-  background: #f5f7fa;
+  background: #f7f4ed;
 }
 
 .session-item.active {
-  background: #eef4fb;
+  background: #f7f4ed;
 }
 
 .session-delete-btn {
@@ -1088,8 +1086,8 @@ watch(
 }
 
 .session-delete-btn:hover {
-  background: rgba(245, 108, 108, 0.10);
-  color: #f56c6c;
+  background: rgba(181, 68, 62, 0.10);
+  color: #b5443e;
 }
 
 .session-info {
@@ -1099,7 +1097,7 @@ watch(
 .session-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2d2a;
   margin-bottom: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1107,12 +1105,12 @@ watch(
 }
 
 .session-item.active .session-title {
-  color: #6c9bcf;
+  color: #2f6b62;
 }
 
 .session-preview {
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7973;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1137,15 +1135,15 @@ watch(
   justify-content: center;
   height: 100%;
   gap: 16px;
-  color: #8a9aac;
+  color: #6b7973;
   font-size: 14px;
 }
 
 .loading-spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid #e0e8f0;
-  border-top-color: #6c9bcf;
+  border: 3px solid #dfe4de;
+  border-top-color: #2f6b62;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -1161,7 +1159,7 @@ watch(
   justify-content: space-between;
   padding: 14px 20px;
   background: #fff;
-  border-bottom: 1px solid rgba(108, 155, 207, 0.08);
+  border-bottom: 1px solid rgba(47, 107, 98, 0.08);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
   flex-shrink: 0;
   z-index: 10;
@@ -1177,7 +1175,7 @@ watch(
 .header-title {
   font-size: 16px;
   font-weight: 600;
-  color: #2c3e50;
+  color: #1f2d2a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1194,20 +1192,20 @@ watch(
   display: flex;
   align-items: center;
   padding: 6px 14px;
-  border: 1px solid #d0d8e0;
+  border: 1px solid #b8c2bd;
   border-radius: 20px;
   background: #fff;
-  color: #606266;
-  font-size: 13px;
+  color: #4f5f59;
+  font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
   white-space: nowrap;
 }
 
 .style-select-btn:hover {
-  border-color: #6C9BCF;
-  color: #6C9BCF;
-  background: #f8faff;
+  border-color: #2f6b62;
+  color: #2f6b62;
+  background: #f7f4ed;
 }
 
 .style-select-btn.style-switched {
@@ -1215,9 +1213,9 @@ watch(
 }
 
 @keyframes stylePulse {
-  0% { border-color: #d0d8e0; transform: scale(1); }
-  30% { border-color: #6C9BCF; transform: scale(1.04); box-shadow: 0 0 8px rgba(108,155,207,0.25); }
-  100% { border-color: #d0d8e0; transform: scale(1); }
+  0% { border-color: #b8c2bd; transform: scale(1); }
+  30% { border-color: #2f6b62; transform: scale(1.04); box-shadow: 0 0 8px rgba(47, 107, 98,0.25); }
+  100% { border-color: #b8c2bd; transform: scale(1); }
 }
 
 .style-select-text {
@@ -1245,7 +1243,7 @@ watch(
 }
 
 .style-item-active {
-  background: rgba(108, 155, 207, 0.08);
+  background: rgba(47, 107, 98, 0.08);
 }
 
 .style-item-inner {
@@ -1256,12 +1254,12 @@ watch(
 .style-item-title {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2d2a;
 }
 
 .style-item-desc {
-  font-size: 12px;
-  color: #b0b8c4;
+  font-size: 13px;
+  color: #8a9691;
   margin-top: 2px;
 }
 
@@ -1270,20 +1268,20 @@ watch(
   align-items: center;
   gap: 4px;
   padding: 8px 16px;
-  border: 1px solid #e8ecf1;
+  border: 1px solid #dfe4de;
   border-radius: 20px;
-  background: #fafbfc;
-  color: #909399;
-  font-size: 13px;
+  background: #fffdf9;
+  color: #6b7973;
+  font-size: 14px;
   cursor: pointer;
   transition: all 0.2s;
   flex-shrink: 0;
 }
 
 .end-session-btn:hover {
-  border-color: #f56c6c;
-  color: #f56c6c;
-  background: #fef5f5;
+  border-color: #b5443e;
+  color: #b5443e;
+  background: #fbf2ed;
 }
 
 /* ===== 对话消息区 ===== */
@@ -1291,7 +1289,7 @@ watch(
   flex: 1;
   overflow-y: auto;
   padding: 20px 24px;
-  background: linear-gradient(180deg, #f8fafc 0%, #f0f5fa 100%);
+  background: var(--mb-surface-muted);
   scroll-behavior: smooth;
 }
 
@@ -1321,21 +1319,21 @@ watch(
 .message-greeting h3 {
   font-size: 20px;
   font-weight: 700;
-  color: #2c3e50;
+  color: #1f2d2a;
   margin: 0 0 8px;
 }
 
 .message-greeting p {
   font-size: 14px;
-  color: #8a9aac;
+  color: #6b7973;
   margin: 0;
   line-height: 1.8;
 }
 
 .greeting-hint {
   margin-top: 12px !important;
-  font-size: 13px !important;
-  color: #a0b0c0 !important;
+  font-size: 14px !important;
+  color: #6b7973 !important;
 }
 
 /* ===== 消息包装 ===== */
@@ -1360,9 +1358,9 @@ watch(
 .emotion-tag {
   display: inline-block;
   padding: 2px 10px;
-  font-size: 12px;
-  color: #7DCEA0;
-  background: rgba(125, 206, 160, 0.10);
+  font-size: 13px;
+  color: #4f7f65;
+  background: rgba(79, 127, 101, 0.10);
   border-radius: 10px;
   line-height: 1.6;
 }
@@ -1399,11 +1397,11 @@ watch(
 }
 
 .message-wrapper.user .msg-avatar {
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: var(--mb-primary);
 }
 
 .message-wrapper.ai .msg-avatar {
-  background: rgba(108, 155, 207, 0.10);
+  background: rgba(47, 107, 98, 0.10);
 }
 
 .user-avatar-text {
@@ -1423,14 +1421,14 @@ watch(
   padding: 12px 16px;
   font-size: 15px;
   line-height: 1.7;
-  color: #303133;
+  color: #1f2d2a;
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 /* 用户气泡样式 */
 .message-wrapper.user .msg-text {
-  background: #e8f4fd;
+  background: #dfeae5;
   border-radius: 16px 16px 4px 16px;
 }
 
@@ -1441,8 +1439,8 @@ watch(
 }
 
 .msg-time {
-  font-size: 11px;
-  color: #b0b8c4;
+  font-size: 13px;
+  color: #8a9691;
   margin-top: 4px;
   padding: 0 4px;
 }
@@ -1458,7 +1456,7 @@ watch(
 /* ===== 倾听 / 打字机状态 ===== */
 .listening-hint {
   font-size: 14px;
-  color: #6C9BCF;
+  color: #2f6b62;
   padding: 10px 16px;
   animation: listeningPulse 1.5s ease-in-out infinite;
 }
@@ -1472,7 +1470,7 @@ watch(
   padding: 12px 16px;
   font-size: 15px;
   line-height: 1.7;
-  color: #303133;
+  color: #1f2d2a;
   word-break: break-word;
   white-space: pre-wrap;
   background: #f5f5f5;
@@ -1483,7 +1481,7 @@ watch(
   display: inline-block;
   width: 2px;
   height: 1em;
-  background: #6C9BCF;
+  background: #2f6b62;
   margin-left: 1px;
   vertical-align: text-bottom;
   animation: cursorBlink 0.8s step-end infinite;
@@ -1501,13 +1499,13 @@ watch(
   gap: 10px;
   padding: 14px 20px;
   background: #fff;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid #e7ebe6;
   flex-shrink: 0;
 }
 
 .satisfaction-label {
   font-size: 14px;
-  color: #606266;
+  color: #4f5f59;
   font-weight: 500;
 }
 
@@ -1518,18 +1516,18 @@ watch(
 
 .sat-btn {
   padding: 8px 18px;
-  border: 1px solid #e0e8f0;
+  border: 1px solid #dfe4de;
   border-radius: 20px;
-  background: #fafbfc;
-  color: #606266;
+  background: #fffdf9;
+  color: #4f5f59;
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .sat-btn:hover:not(:disabled) {
-  border-color: #6c9bcf;
-  color: #6c9bcf;
+  border-color: #2f6b62;
+  color: #2f6b62;
   background: #f0f6fc;
 }
 
@@ -1540,14 +1538,14 @@ watch(
 
 .sat-btn.submitted {
   border-color: #c8d0dc;
-  background: #f0f2f5;
-  color: #b0b8c4;
+  background: #e7ebe6;
+  color: #8a9691;
 }
 
 /* ===== 底部输入区 ===== */
 .input-area {
   background: #fff;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid #e7ebe6;
   padding: 12px 20px 16px;
   flex-shrink: 0;
 }
@@ -1561,13 +1559,13 @@ watch(
 .chat-input {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #e0e8f0;
+  border: 1px solid #dfe4de;
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.6;
   font-family: inherit;
-  color: #303133;
-  background: #fafbfc;
+  color: #1f2d2a;
+  background: #fffdf9;
   resize: none;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1576,17 +1574,17 @@ watch(
 }
 
 .chat-input:focus {
-  border-color: #6c9bcf;
-  box-shadow: 0 0 0 2px rgba(108, 155, 207, 0.12);
+  border-color: #2f6b62;
+  box-shadow: 0 0 0 2px rgba(47, 107, 98, 0.12);
   background: #fff;
 }
 
 .chat-input::placeholder {
-  color: #b8c4d0;
+  color: #8a9691;
 }
 
 .chat-input:disabled {
-  background: #f5f7fa;
+  background: #f7f4ed;
   color: #c0c8d0;
   cursor: not-allowed;
 }
@@ -1596,7 +1594,7 @@ watch(
   height: 44px;
   border: none;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6c9bcf 0%, #7dcea0 100%);
+  background: var(--mb-primary);
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -1609,7 +1607,7 @@ watch(
 
 .send-btn:hover:not(:disabled) {
   transform: scale(1.05);
-  box-shadow: 0 4px 14px rgba(108, 155, 207, 0.30);
+  box-shadow: 0 4px 14px rgba(47, 107, 98, 0.30);
 }
 
 .send-btn:active:not(:disabled) {
@@ -1687,7 +1685,7 @@ watch(
   color: #9a645d;
   background: #fff7f5;
   border-bottom: 1px solid rgba(217, 92, 92, 0.16);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .chat-safety-tip button {
@@ -1713,4 +1711,36 @@ watch(
   .chat-safety-tip button {
     margin-left: 24px;
   }
-}</style>
+}
+/* Final visual pass */
+.chat-page { border: 1px solid var(--mb-border); border-radius: var(--mb-radius-lg); background: var(--mb-bg); font-family: var(--el-font-family); }
+.mobile-header { border-bottom-color: var(--mb-border); box-shadow: none; }
+.mobile-overlay { background: rgba(23, 58, 53, 0.32); }
+.chat-sidebar { width: 248px; min-width: 248px; border-right-color: var(--mb-border); background: var(--mb-card); }
+.sidebar-header { border-bottom-color: var(--mb-border); }
+.new-chat-btn { height: 40px; border-radius: var(--mb-radius-sm); letter-spacing: 0; }
+.new-chat-btn:hover { transform: none; box-shadow: none; background: var(--mb-primary-dark); opacity: 1; }
+.session-item { border-radius: var(--mb-radius-sm); }
+.session-item.active { background: var(--mb-primary-soft); box-shadow: inset 3px 0 var(--mb-primary); }
+.session-delete-btn { border-radius: 6px; }
+.chat-header { border-bottom-color: var(--mb-border); box-shadow: none; }
+.style-select-btn { border-radius: var(--mb-radius-sm); }
+.style-select-btn.style-switched { animation: none; }
+.end-session-btn { border-radius: var(--mb-radius-sm); background: var(--mb-card); }
+.message-area { background: var(--mb-bg); }
+.emotion-tag { border-radius: 4px; }
+.message-wrapper.user .msg-avatar, .message-wrapper.ai .msg-avatar { border-radius: 8px; }
+.message-wrapper.user .msg-text { border-radius: 12px 12px 4px 12px; background: var(--mb-primary-soft); }
+.message-wrapper.ai .msg-text, .typing-text { border: 1px solid var(--mb-border); border-radius: 12px 12px 12px 4px; background: var(--mb-card); }
+.satisfaction-bar, .input-area { border-top-color: var(--mb-border); background: var(--mb-card); }
+.sat-btn { border-radius: var(--mb-radius-sm); background: var(--mb-card); }
+.sat-btn:hover:not(:disabled) { background: var(--mb-primary-soft); }
+.chat-input { border-radius: 8px; background: var(--mb-card); }
+.chat-input:focus { background: var(--mb-card); box-shadow: 0 0 0 2px rgba(47, 107, 98, 0.18); }
+.send-btn { border-radius: 8px; }
+.send-btn:hover:not(:disabled) { transform: none; box-shadow: none; background: var(--mb-primary-dark); }
+.send-btn:active:not(:disabled) { transform: none; }
+.chat-safety-tip { background: #fbf2ed; border-bottom-color: #ead6cc; }
+.chat-safety-tip button { border-radius: 5px; }
+@media (max-width: 768px) { .chat-page { border: 0; border-radius: 0; } .chat-sidebar { width: 248px !important; min-width: 248px !important; } }
+</style>

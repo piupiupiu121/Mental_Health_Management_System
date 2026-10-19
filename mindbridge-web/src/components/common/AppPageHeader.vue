@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{ title: string; subtitle?: string }>();
 </script>
+
 <template>
   <header class="app-page-header">
     <div>

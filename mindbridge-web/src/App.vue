@@ -7,11 +7,14 @@ userStore.restoreFromLocal();
 </script>
 
 <template>
-  <router-view />
+  <router-view v-slot="{ Component }">
+    <transition name="page-fade" mode="out-in">
+      <component :is="Component" />
+    </transition>
+  </router-view>
 </template>
 
 <style>
-/* 全局基础样式 */
 * {
   margin: 0;
   padding: 0;
@@ -21,15 +24,7 @@ userStore.restoreFromLocal();
 html,
 body {
   height: 100%;
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    "Noto Sans SC",
-    sans-serif;
+  font-family: "MiSans", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

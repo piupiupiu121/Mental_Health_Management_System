@@ -249,20 +249,20 @@ onMounted(() => { loadProfile(); loadStats(); });
 
     <!-- Stats -->
     <div class="stats-row">
-      <div class="stat-card" style="border-left: 4px solid #6C9BCF">
-        <div class="stat-icon" style="background: rgba(108,155,207,0.10); color: #6C9BCF">
+      <div class="stat-card" style="border-left: 4px solid #2f6b62">
+        <div class="stat-icon" style="background: rgba(47, 107, 98,0.10); color: #2f6b62">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         </div>
         <div class="stat-body"><span class="stat-value">{{ stats?.chatCount ?? 0 }}</span><span class="stat-label">累计对话</span></div>
       </div>
-      <div class="stat-card" style="border-left: 4px solid #7DCEA0">
-        <div class="stat-icon" style="background: rgba(125,206,160,0.10); color: #7DCEA0">
+      <div class="stat-card" style="border-left: 4px solid #4f7f65">
+        <div class="stat-icon" style="background: rgba(79, 127, 101,0.10); color: #4f7f65">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         </div>
         <div class="stat-body"><span class="stat-value">{{ stats?.checkinDays ?? 0 }}</span><span class="stat-label">累计打卡</span></div>
       </div>
-      <div class="stat-card" style="border-left: 4px solid #A683DA">
-        <div class="stat-icon" style="background: rgba(166,131,218,0.10); color: #A683DA">
+      <div class="stat-card" style="border-left: 4px solid #c67a52">
+        <div class="stat-icon" style="background: rgba(198, 122, 82,0.10); color: #c67a52">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></svg>
         </div>
         <div class="stat-body"><span class="stat-value">{{ stats?.assessmentCount ?? 0 }}</span><span class="stat-label">累计测评</span></div>
@@ -275,16 +275,16 @@ onMounted(() => { loadProfile(); loadStats(); });
       <div class="function-list">
         <div class="function-item" @click="showPasswordDialog = true">
           <div class="func-left">
-            <div class="func-icon" style="background: rgba(108,155,207,0.10); color: #6C9BCF">
+            <div class="func-icon" style="background: rgba(47, 107, 98,0.10); color: #2f6b62">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
             <div class="func-text"><span class="func-label">修改密码</span><span class="func-desc">定期更换密码以保障账户安全</span></div>
           </div>
-          <el-icon color="#c0c4cc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
+          <el-icon color="#8a9691"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
         </div>
         <div class="function-item">
           <div class="func-left">
-            <div class="func-icon" style="background: rgba(125,206,160,0.10); color: #7DCEA0">
+            <div class="func-icon" style="background: rgba(79, 127, 101,0.10); color: #4f7f65">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
             </div>
             <div class="func-text"><span class="func-label">匿名模式</span><span class="func-desc">开启后您的个人信息将被隐藏</span></div>
@@ -293,21 +293,21 @@ onMounted(() => { loadProfile(); loadStats(); });
         </div>
         <div class="function-item" @click="handleExportData">
           <div class="func-left">
-            <div class="func-icon" style="background: rgba(166,131,218,0.10); color: #A683DA">
+            <div class="func-icon" style="background: rgba(198, 122, 82,0.10); color: #c67a52">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </div>
             <div class="func-text"><span class="func-label">导出我的数据</span><span class="func-desc">下载您的所有对话记录与测评数据</span></div>
           </div>
-          <el-icon color="#c0c4cc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
+          <el-icon color="#8a9691"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
         </div>
         <div class="function-item danger-item" @click="handleDeactivate">
           <div class="func-left">
-            <div class="func-icon" style="background: rgba(245,108,108,0.10); color: #f56c6c">
+            <div class="func-icon" style="background: rgba(181, 68, 62,0.10); color: #b5443e">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             </div>
             <div class="func-text"><span class="func-label func-danger">注销账号</span><span class="func-desc">注销后所有数据将被删除且不可恢复</span></div>
           </div>
-          <el-icon color="#c0c4cc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
+          <el-icon color="#8a9691"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></el-icon>
         </div>
       </div>
     </div>
@@ -337,15 +337,15 @@ onMounted(() => { loadProfile(); loadStats(); });
 .page-title { font-size: 26px; font-weight: 700; color: var(--mb-text); margin: 0 0 6px; }
 .page-desc { font-size: 15px; color: var(--mb-text-muted); margin: 0; }
 
-.profile-card { position: relative; background: #fff; border-radius: var(--mb-radius-lg); overflow: hidden; box-shadow: 0 2px 12px rgba(108,155,207,0.08); margin-bottom: 20px; }
-.profile-bg { height: 100px; background: linear-gradient(135deg, var(--mb-primary) 0%, var(--mb-secondary) 100%); }
+.profile-card { position: relative; background: #fff; border-radius: var(--mb-radius-lg); overflow: hidden; box-shadow: 0 2px 12px rgba(47, 107, 98,0.08); margin-bottom: 20px; }
+.profile-bg { height: 100px; background: var(--mb-primary); }
 .profile-info { display: flex; align-items: flex-start; gap: 24px; padding: 0 24px 24px; margin-top: -40px; }
 
 .avatar-wrapper { flex-shrink: 0; position: relative; }
-.avatar-circle { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--mb-primary), var(--mb-secondary)); display: flex; align-items: center; justify-content: center; border: 4px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.08); cursor: pointer; position: relative; overflow: hidden; }
+.avatar-circle { width: 80px; height: 80px; border-radius: 50%; background: var(--mb-primary); display: flex; align-items: center; justify-content: center; border: 4px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.08); cursor: pointer; position: relative; overflow: hidden; }
 .avatar-img { width: 100%; height: 100%; object-fit: cover; }
 .avatar-text { font-size: 28px; font-weight: 700; color: #fff; }
-.avatar-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; font-size: 11px; opacity: 0; transition: opacity 0.2s; }
+.avatar-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; font-size: 13px; opacity: 0; transition: opacity 0.2s; }
 .avatar-circle:hover .avatar-overlay { opacity: 1; }
 .avatar-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.7); border-radius: 50%; }
 .spinner { width: 24px; height: 24px; border: 2px solid var(--mb-primary); border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; }
@@ -355,38 +355,38 @@ onMounted(() => { loadProfile(); loadStats(); });
 .info-field { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .info-nickname { font-size: 22px; font-weight: 700; color: var(--mb-text); margin: 0; cursor: pointer; display: inline; }
 .inline-input { width: 200px; }
-.edit-btn { cursor: pointer; color: #c0c4cc; flex-shrink: 0; }
+.edit-btn { cursor: pointer; color: #8a9691; flex-shrink: 0; }
 .edit-btn:hover { color: var(--mb-primary); }
 .field-label { font-size: 14px; color: var(--mb-text-muted); white-space: nowrap; }
 .field-value { font-size: 14px; color: var(--mb-text); cursor: pointer; }
 .field-value:hover { color: var(--mb-primary); }
-.info-meta { font-size: 13px; color: var(--mb-text-muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.info-meta { font-size: 14px; color: var(--mb-text-muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
-.stat-card { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: var(--mb-radius-lg); padding: 18px 16px; box-shadow: 0 2px 8px rgba(108,155,207,0.06); }
+.stat-card { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: var(--mb-radius-lg); padding: 18px 16px; box-shadow: 0 2px 8px rgba(47, 107, 98,0.06); }
 .stat-icon { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; flex-shrink: 0; }
 .stat-body { display: flex; flex-direction: column; }
 .stat-value { font-size: 24px; font-weight: 700; color: var(--mb-text); line-height: 1.2; }
-.stat-label { font-size: 12px; color: var(--mb-text-muted); margin-top: 2px; }
+.stat-label { font-size: 13px; color: var(--mb-text-muted); margin-top: 2px; }
 
 .function-section { margin-bottom: 20px; }
 .section-title { font-size: 16px; font-weight: 600; color: var(--mb-text); margin: 0 0 12px; }
-.function-list { background: #fff; border-radius: var(--mb-radius-lg); overflow: hidden; box-shadow: 0 2px 8px rgba(108,155,207,0.06); }
+.function-list { background: #fff; border-radius: var(--mb-radius-lg); overflow: hidden; box-shadow: 0 2px 8px rgba(47, 107, 98,0.06); }
 .function-item { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; cursor: pointer; transition: background 0.2s; border-bottom: 1px solid var(--mb-bg); }
 .function-item:last-child { border-bottom: none; }
-.function-item:hover { background: #f8faff; }
+.function-item:hover { background: #f7f4ed; }
 .func-left { display: flex; align-items: center; gap: 14px; }
 .func-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; flex-shrink: 0; }
 .func-text { display: flex; flex-direction: column; gap: 2px; }
 .func-label { font-size: 15px; font-weight: 600; color: var(--mb-text); }
-.func-desc { font-size: 12px; color: var(--mb-text-muted); }
-.func-danger { color: #f56c6c; }
-.danger-item:hover { background: #fef5f5; }
+.func-desc { font-size: 13px; color: var(--mb-text-muted); }
+.func-danger { color: #b5443e; }
+.danger-item:hover { background: #fbf2ed; }
 
-.footer-info { text-align: center; padding: 20px 0; color: #c0c4cc; font-size: 13px; }
+.footer-info { text-align: center; padding: 20px 0; color: #8a9691; font-size: 14px; }
 .hotline { margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .hotline-icon { font-size: 16px; }
-.version { color: #d0d8e0; }
+.version { color: #b8c2bd; }
 
 @media (max-width: 768px) {
   .stats-row { grid-template-columns: repeat(2, 1fr); }
@@ -400,4 +400,27 @@ onMounted(() => { loadProfile(); loadStats(); });
   .stat-card { padding: 12px 10px; }
   .stat-value { font-size: 20px; }
 }
+
+/* Final visual pass */
+.profile-page { max-width: 980px; }
+.page-header { padding-bottom: 18px; border-bottom: 1px solid var(--mb-border); }
+.page-title { font-size: 24px; font-weight: 650; letter-spacing: -0.3px; }
+.profile-card { border: 1px solid var(--mb-border); background: var(--mb-card); box-shadow: none; }
+.profile-bg { height: 78px; background: var(--mb-primary); }
+.profile-info { margin-top: -34px; }
+.avatar-circle { width: 72px; height: 72px; border: 3px solid var(--mb-card); box-shadow: none; }
+.avatar-text { font-size: 25px; font-weight: 600; }
+.info-nickname { font-size: 20px; font-weight: 650; }
+.stats-row { gap: 12px; }
+.stat-card { padding: 16px 14px; border: 1px solid var(--mb-border); border-radius: 10px; background: var(--mb-card); box-shadow: none; }
+.stat-icon { width: 36px; height: 36px; border-radius: 8px; }
+.stat-value { font-size: 22px; font-weight: 650; }
+.function-list { border: 1px solid var(--mb-border); border-radius: 10px; background: var(--mb-card); box-shadow: none; }
+.function-item { border-bottom-color: var(--mb-border); }
+.function-item:hover { background: var(--mb-surface-muted); }
+.func-icon { width: 36px; height: 36px; border-radius: 8px; }
+.func-label { font-size: 14px; font-weight: 600; }
+.footer-info { color: var(--mb-text-muted); }
+.version { color: var(--mb-text-muted); }
+@media (max-width: 768px) { .profile-info { margin-top: -40px; } }
 </style>

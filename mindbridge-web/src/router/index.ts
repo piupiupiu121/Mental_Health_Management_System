@@ -14,6 +14,7 @@ const router = createRouter({
     { path: "/user", component: () => import("@/views/layout/MainLayout.vue"), meta: { requiresAuth: true, role: "user" }, children: [
       { path: "home", name: "UserHome", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "首页 - MindBridge" } },
       { path: "chat", name: "UserChat", component: () => import("@/views/user/ChatView.vue"), meta: { title: "AI 对话疏导 - MindBridge" } },
+      { path: "appointment", name: "UserAppointment", component: () => import("@/views/user/AppointmentView.vue"), meta: { title: "预约心理疏导师 - MindBridge" } },
       { path: "checkin", name: "UserCheckin", component: () => import("@/views/user/CheckinView.vue"), meta: { title: "情绪打卡 - MindBridge" } },
       { path: "assessment", name: "UserAssessment", component: () => import("@/views/user/AssessmentListView.vue"), meta: { title: "心理测评 - MindBridge" } },
       { path: "assessment/:scaleType", name: "AssessmentQuestion", component: () => import("@/views/user/AssessmentQuestionView.vue"), meta: { title: "测评答题 - MindBridge" } },
@@ -24,17 +25,19 @@ const router = createRouter({
       { path: "feedback", name: "UserCaseFeedback", component: () => import("@/views/user/CaseFeedbackView.vue"), meta: { title: "案例反馈 - MindBridge" } },
 { path: "profile", name: "UserProfile", component: () => import("@/views/user/ProfileView.vue"), meta: { title: "个人中心 - MindBridge" } },
       { path: "change-password", name: "UserChangePassword", component: () => import("@/views/user/HomeDashboard.vue"), meta: { title: "修改密码 - MindBridge" } },
-      { path: "", redirect: "home" },
+      { path: "", redirect: "/user/home" },
     ]},
     // ===== 心理疏导师端 =====
     { path: "/counselor", component: () => import("@/views/counselor/CounselorLayout.vue"), meta: { requiresAuth: true, role: "counselor" }, children: [
-      { path: "home", name: "CounselorHome", component: () => import("@/views/counselor/AlertWorkbench.vue"), meta: { title: "预警工作台 - MindBridge" } },
+      { path: "home", redirect: "/counselor/cases" },
+      { path: "cases", name: "CounselorCaseWorkspace", component: () => import("@/views/counselor/CaseWorkspace.vue"), meta: { title: "案例工作台 - MindBridge" } },
       { path: "session/:id", name: "CounselorSession", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
       { path: "followup", name: "CounselorFollowUp", component: () => import("@/views/counselor/FollowUpWorkbench.vue"), meta: { title: "人工跟进 - MindBridge" } },
       { path: "feedback", name: "CounselorCaseFeedback", component: () => import("@/views/counselor/FeedbackWorkbench.vue"), meta: { title: "案例标注反馈 - MindBridge" } },
       { path: "stats", name: "CounselorWorkStatistics", component: () => import("@/views/counselor/WorkStatistics.vue"), meta: { title: "个人工作统计 - MindBridge" } },
+      { path: "appointments", name: "CounselorAppointments", component: () => import("@/views/counselor/AppointmentManageView.vue"), meta: { title: "预约管理 - MindBridge" } },
 { path: "session", name: "CounselorSessionList", component: () => import("@/views/counselor/SessionView.vue"), meta: { title: "脱敏会话查看 - MindBridge" } },
-      { path: "", redirect: "home" },
+      { path: "", redirect: "/counselor/cases" },
     ]},
     // ===== 管理端 =====
     { path: "/admin", component: () => import("@/views/admin/AdminLayout.vue"), meta: { requiresAuth: true, role: "admin" }, children: [
@@ -119,4 +122,3 @@ router.afterEach((to) => {
 });
 
 export default router;
-

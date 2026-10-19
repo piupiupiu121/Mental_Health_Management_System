@@ -1,6 +1,7 @@
 package com.mindbridge.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.mindbridge.dto.AlertQualityFeedbackRequest;
 import com.mindbridge.entity.AlertRecord;
 import com.mindbridge.vo.AlertSessionVO;
 import com.mindbridge.vo.AlertStatsVO;
@@ -41,4 +42,9 @@ public interface AlertService extends IService<AlertRecord> {
      * @param requesterRole 当前登录用户角色
      */
     AlertSessionVO getSessionDetail(Long alertId, Long requesterId, String requesterRole);
+
+    /**
+     * 疏导师提交预警质量反馈。
+     */
+    void submitQualityFeedback(Long alertId, Long counselorId, AlertQualityFeedbackRequest request);
 }

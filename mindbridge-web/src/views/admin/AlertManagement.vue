@@ -2,6 +2,8 @@
 import AppFilterBar from "@/components/common/AppFilterBar.vue";
 import AppPageHeader from "@/components/common/AppPageHeader.vue";
 import AppTableCard from "@/components/common/AppTableCard.vue";
+import AppEmptyState from "@/components/common/AppEmptyState.vue";
+import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Refresh, Search, View, Pointer, CircleCheck, CircleClose } from "@element-plus/icons-vue";
@@ -43,12 +45,13 @@ const statCards = computed(() => [
   { label: "已结案", value: stats.value.closed, color: "#53a66f" },
   { label: "已忽略", value: stats.value.ignored, color: "#8795a5" },
 ]);
-const riskConfig: Record<string, { label: string; type: string; color: string }> = {
+type StatusTone = "neutral" | "info" | "primary" | "success" | "warning" | "danger";
+const riskConfig: Record<string, { label: string; type: StatusTone; color: string }> = {
   high: { label: "高风险", type: "danger", color: "#e05252" },
   medium: { label: "中风险", type: "warning", color: "#e18b42" },
-  low: { label: "低风险", type: "info", color: "#6c9bcf" },
+  low: { label: "低风险", type: "info", color: "#2f6b62" },
 };
-const statusConfig: Record<string, { label: string; type: string }> = {
+const statusConfig: Record<string, { label: string; type: StatusTone }> = {
   pending: { label: "待处理", type: "warning" },
   processing: { label: "处理中", type: "primary" },
   closed: { label: "已结案", type: "success" },
@@ -98,18 +101,18 @@ onMounted(() => { loadCounselors(); loadData(); });
         <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" style="width:245px" />
         <el-button type="primary" :icon="Search" @click="search">查询</el-button><el-button @click="resetFilters">重置</el-button>
       </div>
-    </AppFilterBar>    <AppTableCard>
+    </AppFilterBar>    <AppTableCard title="预警列表" description="优先处理高风险与长时间未闭环的预警案例。" :count="total">
       <el-table v-loading="loading" :data="rows" stripe>
         <el-table-column prop="id" label="案例ID" width="90" />
         <el-table-column prop="userCode" label="来访者" width="110"><template #default="{ row }"><span class="user-code">{{ row.userCode }}</span></template></el-table-column>
-        <el-table-column label="风险" width="90"><template #default="{ row }"><el-tag :type="riskConfig[row.riskLevel]?.type" effect="dark">{{ riskConfig[row.riskLevel]?.label }}</el-tag></template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusConfig[row.status]?.type" effect="plain">{{ statusConfig[row.status]?.label }}</el-tag></template></el-table-column>
+        <el-table-column label="风险" width="90"><template #default="{ row }"><AppStatusBadge :tone="riskConfig[row.riskLevel]?.type">{{ riskConfig[row.riskLevel]?.label }}</AppStatusBadge></template></el-table-column>
+        <el-table-column label="状态" width="100"><template #default="{ row }"><AppStatusBadge :tone="statusConfig[row.status]?.type">{{ statusConfig[row.status]?.label }}</AppStatusBadge></template></el-table-column>
         <el-table-column prop="triggerContent" label="触发摘要" min-width="260" show-overflow-tooltip />
         <el-table-column prop="counselorName" label="负责疏导师" width="120"><template #default="{ row }">{{ row.counselorName || "未分配" }}</template></el-table-column>
         <el-table-column label="跟进/未读" width="110" align="center"><template #default="{ row }">{{ row.followUpCount }} / {{ row.unreadCount }}</template></el-table-column>
         <el-table-column label="创建时间" width="160"><template #default="{ row }">{{ formatTime(row.createTime) }}</template></el-table-column>
         <el-table-column label="操作" width="250" fixed="right"><template #default="{ row }"><el-button link type="primary" :icon="View" @click="openDetail(row)">详情</el-button><el-button v-if="row.status === 'pending' || row.status === 'processing'" link type="warning" :icon="Pointer" @click="openAssign(row)">{{ row.counselorId ? "转派" : "指派" }}</el-button><el-button v-if="row.status === 'pending' || row.status === 'processing'" link type="success" :icon="CircleCheck" @click="openResolve(row, 'close')">结案</el-button><el-button v-if="row.status === 'pending' || row.status === 'processing'" link type="info" :icon="CircleClose" @click="openResolve(row, 'ignore')">忽略</el-button></template></el-table-column>
-        <template #empty><el-empty description="暂无预警数据" /></template>
+        <template #empty><AppEmptyState compact title="暂无预警数据" description="调整风险等级、处理状态或时间范围后再查看。" /></template>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" :page-size="size" :total="total" layout="total, sizes, prev, pager, next" @current-change="loadData" @size-change="handleSizeChange" /></div>
     </AppTableCard>    <el-dialog v-model="detailOpen" title="预警详情" width="780px">
@@ -142,7 +145,7 @@ onMounted(() => { loadCounselors(); loadData(); });
   </div>
 </template><style scoped>
 .page{max-width:1440px;margin:0 auto}.page-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:15px}.page-head h2{margin:0}.filters{display:flex;gap:10px;flex-wrap:wrap}.pager{display:flex;justify-content:flex-end;padding-top:14px}
-.stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}.stat-card :deep(.el-card__body){padding:15px}.stat-card span{display:block;color:#8292a4;font-size:12px}.stat-card strong{display:block;margin-top:5px;font-size:25px}.filter-card{margin-bottom:14px}.filter-card :deep(.el-card__body){padding:14px}
-.table-card :deep(.el-card__body){padding:6px 14px 14px}.user-code{color:#4f89c4;font-family:Consolas,monospace;font-weight:700}.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.detail-grid div,.info-block{padding:10px 12px;border-radius:9px;background:#f7fafc}.detail-grid span,.info-block span{display:block;color:#91a0af;font-size:12px}.detail-grid strong{display:block;margin-top:4px;color:#334b63}
-.info-block{margin-top:10px}.info-block p{margin:5px 0 0;color:#4a5c70;line-height:1.6;white-space:pre-wrap}.timeline-head{display:flex;justify-content:space-between;color:#334b63}.timeline-head span{color:#8b99a8;font-size:12px}@media(max-width:1180px){.stat-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stat-grid{grid-template-columns:repeat(2,1fr)}.page-head{flex-direction:column;align-items:flex-start;gap:10px}.detail-grid{grid-template-columns:1fr}}
+.stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}.stat-card :deep(.el-card__body){padding:15px}.stat-card span{display:block;color:#8292a4;font-size: 13px}.stat-card strong{display:block;margin-top:5px;font-size: 25px}.filter-card{margin-bottom:14px}.filter-card :deep(.el-card__body){padding:14px}
+.table-card :deep(.el-card__body){padding:6px 14px 14px}.user-code{color:#4f89c4;font-family:Consolas,monospace;font-weight:700}.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.detail-grid div,.info-block{padding:10px 12px;border-radius:9px;background:#f7fafc}.detail-grid span,.info-block span{display:block;color:#91a0af;font-size: 13px}.detail-grid strong{display:block;margin-top:4px;color:#1f2d2a}
+.info-block{margin-top:10px}.info-block p{margin:5px 0 0;color:#4a5c70;line-height:1.6;white-space:pre-wrap}.timeline-head{display:flex;justify-content:space-between;color:#1f2d2a}.timeline-head span{color:#8b99a8;font-size: 13px}@media(max-width:1180px){.stat-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stat-grid{grid-template-columns:repeat(2,1fr)}.page-head{flex-direction:column;align-items:flex-start;gap:10px}.detail-grid{grid-template-columns:1fr}}
 </style>

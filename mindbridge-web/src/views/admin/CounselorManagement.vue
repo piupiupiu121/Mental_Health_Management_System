@@ -2,6 +2,8 @@
 import AppFilterBar from "@/components/common/AppFilterBar.vue";
 import AppPageHeader from "@/components/common/AppPageHeader.vue";
 import AppTableCard from "@/components/common/AppTableCard.vue";
+import AppEmptyState from "@/components/common/AppEmptyState.vue";
+import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
@@ -55,9 +57,9 @@ onMounted(loadData);
         <el-button type="primary" :icon="Search" @click="search">查询</el-button><el-button @click="resetFilters">重置</el-button><el-button :icon="Refresh" :loading="loading" @click="loadData">刷新</el-button>
       </div>
     </AppFilterBar>
-    <AppTableCard>
+    <AppTableCard title="疏导师列表" description="查看在岗状态、承接量和服务评分。" :count="total">
       <el-table v-loading="loading" :data="rows" stripe>        <el-table-column label="疏导师" min-width="180"><template #default="{ row }"><div class="account-cell"><el-avatar :size="36" :icon="UserFilled" /><div><strong>{{ row.nickname || row.username }}</strong><span>{{ row.username }}</span></div></div></template></el-table-column>
-        <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'danger'" effect="light">{{ row.status === 1 ? "在岗" : "停用" }}</el-tag></template></el-table-column>
+        <el-table-column label="状态" width="90"><template #default="{ row }"><AppStatusBadge :tone="row.status === 1 ? 'success' : 'danger'">{{ row.status === 1 ? "在岗" : "停用" }}</AppStatusBadge></template></el-table-column>
         <el-table-column label="承接案例" width="110" align="center"><template #default="{ row }"><strong class="metric">{{ row.assignedAlertCount }}</strong></template></el-table-column>
         <el-table-column label="已结案" width="100" align="center"><template #default="{ row }"><span class="metric success">{{ row.closedAlertCount }}</span></template></el-table-column>
         <el-table-column label="服务评分" width="110" align="center"><template #default="{ row }"><span class="score">{{ scoreText(row.averageFeedbackScore) }}</span></template></el-table-column>
@@ -65,7 +67,7 @@ onMounted(loadData);
         <el-table-column prop="email" label="邮箱" min-width="170"><template #default="{ row }">{{ row.email || "—" }}</template></el-table-column>
         <el-table-column label="最近登录" width="160"><template #default="{ row }">{{ formatTime(row.lastLoginTime) }}</template></el-table-column>
         <el-table-column label="操作" width="210" fixed="right"><template #default="{ row }"><el-button link @click="openEdit(row)">编辑</el-button><el-button link :type="row.status === 1 ? 'danger' : 'success'" @click="changeStatus(row, row.status === 1 ? 0 : 1)">{{ row.status === 1 ? "停用" : "启用" }}</el-button><el-button link type="warning" @click="resetPassword(row)">重置密码</el-button></template></el-table-column>
-        <template #empty><el-empty description="暂无疏导师数据" /></template>
+        <template #empty><AppEmptyState compact title="暂无疏导师数据" description="调整筛选条件，或新增疏导师账号后再查看。" /></template>
       </el-table>
       <div class="pager"><el-pagination v-model:current-page="page" :page-size="size" :total="total" layout="total, sizes, prev, pager, next" @current-change="loadData" @size-change="handleSizeChange" /></div>
     </AppTableCard>    <el-dialog v-model="createOpen" title="新增疏导师" width="520px">

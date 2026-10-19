@@ -41,11 +41,11 @@ const typeOptions = [
 
 function getTypeInfo(type: string) {
   const map: Record<string, { icon: string; color: string; bg: string }> = {
-    emotion_checkin: { icon: "EditPen", color: "#7DCEA0", bg: "rgba(125,206,160,0.10)" },
-    assessment: { icon: "Document", color: "#6C9BCF", bg: "rgba(108,155,207,0.10)" },
-    chat_session: { icon: "ChatDotRound", color: "#A683DA", bg: "rgba(166,131,218,0.10)" },
+    emotion_checkin: { icon: "EditPen", color: "#4f7f65", bg: "rgba(79, 127, 101,0.10)" },
+    assessment: { icon: "Document", color: "#2f6b62", bg: "rgba(47, 107, 98,0.10)" },
+    chat_session: { icon: "ChatDotRound", color: "#c67a52", bg: "rgba(198, 122, 82,0.10)" },
   };
-  return map[type] || { icon: "Clock", color: "#909399", bg: "rgba(144,147,153,0.10)" };
+  return map[type] || { icon: "Clock", color: "#6b7973", bg: "rgba(144,147,153,0.10)" };
 }
 
 // =====      =====
@@ -129,20 +129,20 @@ function initCharts() {
       xAxis: {
         type: "category", data: allDates.map((d) => d.slice(5)),
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: "#909399", fontSize: 11 },
+        axisLabel: { color: "#6b7973", fontSize: 11 },
       },
       yAxis: [
         {
           type: "value", min: 0, max: 5, name: "情绪强度",
-          splitLine: { lineStyle: { color: "#f0f2f5", type: "dashed" } },
-          axisLabel: { color: "#7DCEA0", fontSize: 11 },
-          nameTextStyle: { color: "#7DCEA0", fontSize: 11 },
+          splitLine: { lineStyle: { color: "#e7ebe6", type: "dashed" } },
+          axisLabel: { color: "#4f7f65", fontSize: 11 },
+          nameTextStyle: { color: "#4f7f65", fontSize: 11 },
         },
         {
           type: "value", min: 0, name: "对话次数",
           splitLine: { show: false },
-          axisLabel: { color: "#6C9BCF", fontSize: 11 },
-          nameTextStyle: { color: "#6C9BCF", fontSize: 11 },
+          axisLabel: { color: "#2f6b62", fontSize: 11 },
+          nameTextStyle: { color: "#2f6b62", fontSize: 11 },
         },
       ],
       series: [
@@ -150,14 +150,14 @@ function initCharts() {
           name: "情绪强度", type: "line", yAxisIndex: 0,
           smooth: true, symbol: "circle", symbolSize: 6,
           data: intensityData,
-          lineStyle: { color: "#7DCEA0", width: 2.5 },
-          itemStyle: { color: "#7DCEA0" },
+          lineStyle: { color: "#4f7f65", width: 2.5 },
+          itemStyle: { color: "#4f7f65" },
           connectNulls: true,
         },
         {
           name: "AI对话次数", type: "bar", yAxisIndex: 1,
           data: chatCountData,
-          itemStyle: { color: "#6C9BCF", borderRadius: [3, 3, 0, 0] },
+          itemStyle: { color: "#2f6b62", borderRadius: [3, 3, 0, 0] },
           barMaxWidth: 20,
         },
       ],
@@ -189,18 +189,18 @@ function initCharts() {
       xAxis: {
         type: "category", data: labels,
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: "#303133", fontSize: 12, fontWeight: 500 },
+        axisLabel: { color: "#1f2d2a", fontSize: 12, fontWeight: 500 },
       },
       yAxis: {
         type: "value", min: 0,
-        splitLine: { lineStyle: { color: "#f0f2f5", type: "dashed" } },
-        axisLabel: { color: "#909399", fontSize: 11 },
+        splitLine: { lineStyle: { color: "#e7ebe6", type: "dashed" } },
+        axisLabel: { color: "#6b7973", fontSize: 11 },
       },
       series: [
         {
           name: "本月", type: "bar",
           data: curCounts,
-          itemStyle: { color: "#6C9BCF", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: "#2f6b62", borderRadius: [4, 4, 0, 0] },
           barMaxWidth: 24, barGap: "20%",
         },
         {
@@ -265,7 +265,7 @@ const groupedItems = computed(() => {
 
     <!--     -->
     <div v-if="isInitialLoading" class="loading-state">
-      <el-icon class="loading-icon" :size="36" color="#6C9BCF"><Clock /></el-icon>
+      <el-icon class="loading-icon" :size="36" color="#2f6b62"><Clock /></el-icon>
       <p>正在加载数据...</p>
     </div>
 
@@ -273,7 +273,7 @@ const groupedItems = computed(() => {
       <!-- =====       ===== -->
       <section class="stats-row">
         <div class="stat-card">
-          <div class="stat-icon" style="background:#7DCEA0;color:#fff;">
+          <div class="stat-icon" style="background:#4f7f65;color:#fff;">
             <el-icon :size="20"><EditPen /></el-icon>
           </div>
           <div class="stat-body">
@@ -282,7 +282,7 @@ const groupedItems = computed(() => {
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon" style="background:#6C9BCF;color:#fff;">
+          <div class="stat-icon" style="background:#2f6b62;color:#fff;">
             <el-icon :size="20"><Document /></el-icon>
           </div>
           <div class="stat-body">
@@ -291,7 +291,7 @@ const groupedItems = computed(() => {
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon" style="background:#A683DA;color:#fff;">
+          <div class="stat-icon" style="background:#c67a52;color:#fff;">
             <el-icon :size="20"><ChatDotRound /></el-icon>
           </div>
           <div class="stat-body">
@@ -300,7 +300,7 @@ const groupedItems = computed(() => {
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon" style="background:#F5A623;color:#fff;">
+          <div class="stat-icon" style="background:#a9773e;color:#fff;">
             <el-icon :size="20"><Sunny /></el-icon>
           </div>
           <div class="stat-body">
@@ -329,7 +329,7 @@ const groupedItems = computed(() => {
         <h3 class="section-title">时间线</h3>
 
         <div v-if="items.length === 0" class="empty-state">
-          <el-icon :size="48" color="#c0c4cc"><Search /></el-icon>
+          <el-icon :size="48" color="#8a9691"><Search /></el-icon>
           <h3 class="empty-title">暂无活动记录</h3>
           <p class="empty-text">开始使用情感打卡、心理评估或与 AI 对话<br/>您的活动记录将在这里自动呈现</p>
         </div>
@@ -398,18 +398,18 @@ const groupedItems = computed(() => {
 /*     */
 .filter-bar {
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
-  padding: 12px 16px; background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(108,155,207,0.06);
+  padding: 12px 16px; background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(47, 107, 98,0.06);
 }
 .filter-group { display: flex; align-items: center; gap: 8px; }
-.filter-label { font-size: 13px; color: var(--mb-text-secondary); white-space: nowrap; font-weight: 500; }
+.filter-label { font-size: 14px; color: var(--mb-text-secondary); white-space: nowrap; font-weight: 500; }
 .filter-select { width: 110px; }
 .type-tabs { display: flex; gap: 4px; background: var(--mb-bg); border-radius: 8px; padding: 3px; }
 .type-tab {
   display: flex; align-items: center; gap: 4px; padding: 5px 10px; border: none; border-radius: 6px;
-  font-size: 13px; color: var(--mb-text-secondary); background: transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  font-size: 14px; color: var(--mb-text-secondary); background: transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap;
 }
-.type-tab:hover { color: #6c9bcf; }
-.type-tab.active { color: #fff; background: #6c9bcf; box-shadow: 0 2px 6px rgba(108,155,207,0.3); }
+.type-tab:hover { color: #2f6b62; }
+.type-tab.active { color: #fff; background: #2f6b62; box-shadow: 0 2px 6px rgba(47, 107, 98,0.3); }
 
 /*      */
 .loading-state {
@@ -423,7 +423,7 @@ const groupedItems = computed(() => {
 .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
 .stat-card {
   display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 12px;
-  padding: 18px 16px; box-shadow: 0 2px 8px rgba(108,155,207,0.06);
+  padding: 18px 16px; box-shadow: 0 2px 8px rgba(47, 107, 98,0.06);
 }
 .stat-icon {
   width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
@@ -431,18 +431,18 @@ const groupedItems = computed(() => {
 }
 .stat-body { display: flex; flex-direction: column; }
 .stat-value { font-size: 24px; font-weight: 700; color: var(--mb-text); line-height: 1.2; }
-.stat-label { font-size: 12px; color: var(--mb-text-muted); margin-top: 2px; }
+.stat-label { font-size: 13px; color: var(--mb-text-muted); margin-top: 2px; }
 
 /*     */
 .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
 .chart-card {
-  background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(108,155,207,0.06);
+  background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(47, 107, 98,0.06);
 }
 .chart-title { font-size: 14px; font-weight: 600; color: var(--mb-text); margin: 0 0 10px; }
 .chart-container { width: 100%; height: 200px; }
 .chart-empty {
   display: flex; align-items: center; justify-content: center; height: 200px;
-  font-size: 14px; color: #c0c4cc;
+  font-size: 14px; color: #8a9691;
 }
 
 /*     */
@@ -452,7 +452,7 @@ const groupedItems = computed(() => {
 /*     */
 .empty-state {
   text-align: center; padding: 40px 20px; background: #fff; border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(108,155,207,0.06);
+  box-shadow: 0 2px 8px rgba(47, 107, 98,0.06);
 }
 .empty-title { font-size: 18px; font-weight: 600; color: var(--mb-text); margin: 12px 0 6px; }
 .empty-text { font-size: 14px; color: var(--mb-text-muted); line-height: 1.8; margin: 0; }
@@ -460,7 +460,7 @@ const groupedItems = computed(() => {
 /*     */
 .timeline-group { margin-bottom: 6px; }
 .date-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.date-line { flex: 1; height: 1px; background: linear-gradient(to right, transparent, #dcdfe6, transparent); }
+.date-line { flex: 1; height: 1px; background: var(--mb-border); }
 .date-label { font-size: 14px; font-weight: 600; color: var(--mb-text-secondary); white-space: nowrap; }
 .timeline-items { position: relative; padding-left: 30px; }
 .timeline-item { display: flex; gap: 14px; margin-bottom: 2px; }
@@ -472,24 +472,24 @@ const groupedItems = computed(() => {
   width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
   justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.08); z-index: 1; flex-shrink: 0;
 }
-.timeline-line { width: 2px; flex: 1; min-height: 14px; background: linear-gradient(to bottom, #e4e7ed, #ebeef5); }
+.timeline-line { width: 2px; flex: 1; min-height: 14px; background: var(--mb-border); }
 .timeline-card {
   flex: 1; background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
-  box-shadow: 0 2px 8px rgba(108,155,207,0.04); cursor: pointer;
-  transition: all 0.25s ease; border: 1px solid #f0f2f5;
+  box-shadow: 0 2px 8px rgba(47, 107, 98,0.04); cursor: pointer;
+  transition: all 0.25s ease; border: 1px solid #e7ebe6;
 }
-.timeline-card:hover { box-shadow: 0 4px 16px rgba(108,155,207,0.10); transform: translateX(2px); }
+.timeline-card:hover { box-shadow: 0 4px 16px rgba(47, 107, 98,0.10); transform: translateX(2px); }
 .card-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.card-time { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--mb-text-muted); margin-right: auto; }
+.card-time { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--mb-text-muted); margin-right: auto; }
 .card-title { font-size: 14px; font-weight: 600; color: var(--mb-text); margin: 0 0 3px; }
-.card-summary { font-size: 13px; color: var(--mb-text-muted); margin: 0; line-height: 1.5; }
-.card-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f2f5; }
+.card-summary { font-size: 14px; color: var(--mb-text-muted); margin: 0; line-height: 1.5; }
+.card-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e7ebe6; }
 .detail-content { display: flex; flex-direction: column; gap: 8px; }
 .diary-text {
-  font-size: 13px; color: var(--mb-text-secondary); line-height: 1.7; margin: 0;
-  background: #fafbfc; padding: 10px; border-radius: 8px;
+  font-size: 14px; color: var(--mb-text-secondary); line-height: 1.7; margin: 0;
+  background: #fffdf9; padding: 10px; border-radius: 8px;
 }
-.interpretation-text { font-size: 13px; color: var(--mb-text-secondary); line-height: 1.6; margin: 0; }
+.interpretation-text { font-size: 14px; color: var(--mb-text-secondary); line-height: 1.6; margin: 0; }
 
 /*      */
 .expand-enter-active, .expand-leave-active { transition: all 0.25s ease; overflow: hidden; }
@@ -498,8 +498,8 @@ const groupedItems = computed(() => {
 
 /*    */
 .load-more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 0; }
-.end-text { display: flex; align-items: center; gap: 10px; color: var(--mb-text-muted); font-size: 13px; }
-.end-line { width: 60px; height: 1px; background: #dcdfe6; }
+.end-text { display: flex; align-items: center; gap: 10px; color: var(--mb-text-muted); font-size: 14px; }
+.end-line { width: 60px; height: 1px; background: #dfe4de; }
 
 /*     */
 @media (max-width: 768px) {
@@ -516,4 +516,24 @@ const groupedItems = computed(() => {
   .stat-value { font-size: 20px; }
   .page-title { font-size: 22px; }
 }
+
+/* Final visual pass */
+.trends-page { max-width: 1180px; }
+.page-header { padding-bottom: 18px; border-bottom: 1px solid var(--mb-border); }
+.page-title { font-size: 24px; font-weight: 650; letter-spacing: -0.3px; }
+.filter-bar { padding: 10px 12px; border: 1px solid var(--mb-border); border-radius: 8px; background: var(--mb-card); box-shadow: none; }
+.type-tabs { border-radius: 6px; background: var(--mb-surface-muted); }
+.type-tab { border-radius: 5px; }
+.type-tab.active { box-shadow: none; }
+.stats-row { gap: 12px; }
+.stat-card { padding: 16px 14px; border: 1px solid var(--mb-border); border-radius: 10px; background: var(--mb-card); box-shadow: none; }
+.stat-icon { width: 36px; height: 36px; border-radius: 8px; }
+.stat-value { font-size: 22px; font-weight: 650; }
+.charts-row { gap: 12px; }
+.chart-card { padding: 18px; border: 1px solid var(--mb-border); border-radius: 10px; background: var(--mb-card); box-shadow: none; }
+.empty-state { border: 1px solid var(--mb-border); border-radius: 10px; background: var(--mb-card); box-shadow: none; }
+.timeline-dot { box-shadow: none; }
+.timeline-card { border: 1px solid var(--mb-border); border-radius: 8px; background: var(--mb-card); box-shadow: none; }
+.timeline-card:hover { transform: none; box-shadow: none; border-color: var(--mb-border-strong); background: #fdfbf6; }
+.diary-text { border: 1px solid var(--mb-border); border-radius: 6px; background: var(--mb-surface-muted); }
 </style>

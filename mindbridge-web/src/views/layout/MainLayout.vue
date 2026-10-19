@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import {
   HomeFilled,
+  Calendar,
   ChatDotRound,
   ChatLineRound,
   EditPen,
@@ -16,8 +17,10 @@ import {
   SwitchButton,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import AppBrand from "@/components/common/AppBrand.vue";
 import { getCommunicationUnreadCount } from "@/api/communication";
 import { getFeedbackUnreadCount } from "@/api/feedback";
+import { getAppointmentUnreadCount } from "@/api/appointment";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -36,13 +39,19 @@ const displayName = computed(() => userStore.username || "用户");
 /** 疏导师沟通未读角标 */
 const commUnread = ref(0);
 const feedbackUnread = ref(0);
+const appointmentUnread = ref(0);
 let unreadTimer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshUnread() {
   try {
-    const [commRes, feedbackRes] = await Promise.all([getCommunicationUnreadCount(), getFeedbackUnreadCount()]);
+    const [commRes, feedbackRes, appointmentRes] = await Promise.all([
+      getCommunicationUnreadCount(),
+      getFeedbackUnreadCount(),
+      getAppointmentUnreadCount(),
+    ]);
     if (commRes.code === 200 && commRes.data) commUnread.value = commRes.data.count;
     if (feedbackRes.code === 200 && feedbackRes.data) feedbackUnread.value = feedbackRes.data.count;
+    if (appointmentRes.code === 200 && appointmentRes.data) appointmentUnread.value = appointmentRes.data.count;
   } catch {
     // 拦截器已提示
   }
@@ -52,6 +61,7 @@ async function refreshUnread() {
 const menuItems = [
   { path: "/user/home", icon: HomeFilled, label: "首页" },
   { path: "/user/chat", icon: ChatDotRound, label: "AI 对话疏导" },
+  { path: "/user/appointment", icon: Calendar, label: "预约心理疏导师" },
   { path: "/user/checkin", icon: EditPen, label: "情绪打卡" },
   { path: "/user/contact", icon: ChatLineRound, label: "疏导师沟通" },
   { path: "/user/feedback", icon: Document, label: "案例反馈" },
@@ -143,20 +153,7 @@ onUnmounted(() => {
             </el-icon>
           </button>
           <div class="logo-area" @click="router.push('/user/home')">
-            <svg width="28" height="28" viewBox="0 0 56 56" fill="none">
-              <circle cx="28" cy="28" r="26" fill="#6C9BCF" opacity="0.15" />
-              <circle cx="28" cy="28" r="18" fill="#7DCEA0" opacity="0.25" />
-              <path
-                d="M28 14 L28 22 M28 34 L28 42 M18 28 L24 28 M32 28 L38 28"
-                stroke="#6C9BCF"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                opacity="0.6"
-              />
-              <circle cx="28" cy="28" r="6" fill="#6C9BCF" />
-              <circle cx="28" cy="28" r="3" fill="white" />
-            </svg>
-            <span class="logo-text">MindBridge <span class="logo-sub">心灵桥梁</span></span>
+            <AppBrand subtitle="心灵桥梁" />
           </div>
         </div>
 
@@ -196,7 +193,7 @@ onUnmounted(() => {
             isMobile ? 'aside-mobile' : '',
             isMobile && mobileSidebarVisible ? 'aside-mobile-open' : '',
           ]"
-          :width="isCollapse && !isMobile ? '64px' : '220px'"
+          :width="isCollapse && !isMobile ? '60px' : '204px'"
         >
           <el-menu
             :default-active="activeMenu"
@@ -222,7 +219,10 @@ onUnmounted(() => {
                   <span
                     v-if="item.path === '/user/feedback' && feedbackUnread > 0"
                     class="menu-unread-badge"
-                  >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>
+                  >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>                  <span
+                    v-if="item.path === '/user/appointment' && appointmentUnread > 0"
+                    class="menu-unread-badge"
+                  >{{ appointmentUnread > 99 ? '99+' : appointmentUnread }}</span>
                 </span>
               </template>
             </el-menu-item>
@@ -231,7 +231,11 @@ onUnmounted(() => {
 
         <!-- 主内容 -->
         <el-main class="layout-main">
-          <router-view :key="$route.fullPath" />
+          <router-view v-slot="{ Component }">
+            <transition name="page-fade" mode="out-in">
+              <component :is="Component" :key="$route.fullPath" />
+            </transition>
+          </router-view>
         </el-main>
       </el-container>
     </el-container>
@@ -239,50 +243,39 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* ===== 全局包装 ===== */
 .layout-wrapper {
   height: 100vh;
   overflow: hidden;
   background: var(--mb-bg);
 }
 
-.layout-container {
+.layout-container,
+.main-area {
   height: 100%;
 }
 
-/* ===== 移动端遮罩 ===== */
 .mobile-overlay {
   position: fixed;
   inset: 0;
   z-index: 999;
-  background: rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  animation: fadeIn 0.2s ease;
+  background: rgba(23, 58, 53, 0.32);
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* ===== 顶部导航栏 ===== */
 .layout-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 60px;
+  height: var(--mb-header-height);
   padding: 0 20px;
   background: var(--mb-card);
-  border-bottom: 1px solid rgba(108, 155, 207, 0.08);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--mb-border);
   z-index: 100;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .collapse-btn {
@@ -291,38 +284,27 @@ onUnmounted(() => {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: none;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--mb-radius-sm);
   background: transparent;
-  color: #606266;
+  color: var(--mb-text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    color var(--mb-motion),
+    background-color var(--mb-motion),
+    border-color var(--mb-motion);
 }
 
 .collapse-btn:hover {
-  background: rgba(108, 155, 207, 0.08);
+  border-color: var(--mb-border);
+  background: var(--mb-surface-muted);
   color: var(--mb-primary);
 }
 
 .logo-area {
   display: flex;
   align-items: center;
-  gap: 8px;
   cursor: pointer;
-}
-
-.logo-text {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--mb-primary-dark);
-  letter-spacing: 1px;
-}
-
-.logo-sub {
-  font-weight: 400;
-  color: #8ab4d4;
-  font-size: 13px;
-  margin-left: 2px;
 }
 
 .header-right {
@@ -330,89 +312,90 @@ onUnmounted(() => {
   align-items: center;
 }
 
-/* ===== 用户下拉触发 ===== */
 .user-dropdown-trigger {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--mb-radius-sm);
   cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 8px;
-  transition: background 0.2s;
+  transition: background-color var(--mb-motion);
 }
 
 .user-dropdown-trigger:hover {
-  background: rgba(108, 155, 207, 0.06);
+  background: var(--mb-surface-muted);
 }
 
 .user-avatar {
-  background: linear-gradient(135deg, var(--mb-primary), var(--mb-secondary));
-  flex-shrink: 0;
+  color: #fffdf9;
+  background: var(--mb-primary);
 }
 
 .user-name {
+  max-width: 110px;
+  overflow: hidden;
+  color: var(--mb-text);
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
-  max-width: 100px;
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dropdown-arrow {
-  color: #909399;
-  font-size: 12px;
+  color: var(--mb-text-muted);
+  font-size: 13px;
 }
 
-/* ===== 主体区域 ===== */
 .main-area {
-  height: calc(100vh - 60px);
+  height: calc(100vh - var(--mb-header-height));
 }
 
-/* ===== 侧边栏 ===== */
 .layout-aside {
-  background: #fafbfc;
-  border-right: 1px solid rgba(108, 155, 207, 0.06);
   overflow: hidden;
-  transition: width 0.28s ease;
+  background: var(--mb-card);
+  border-right: 1px solid var(--mb-border);
+  transition: width var(--mb-motion);
 }
 
 .sidebar-menu {
   height: 100%;
+  padding: 10px 8px;
   border-right: none;
   background: transparent;
 }
 
 .sidebar-menu:not(.el-menu--collapse) {
-  width: 220px;
+  width: 224px;
 }
 
 .sidebar-menu .el-menu-item {
-  margin: 2px 8px;
-  border-radius: 8px;
-  padding-left: 12px !important;
-  height: 44px;
-  line-height: 44px;
-  color: #606266;
+  height: 42px;
+  margin: 3px 0;
+  padding-left: 13px !important;
+  border-radius: var(--mb-radius-sm);
+  color: var(--mb-text-secondary);
   font-size: 14px;
-  transition: all 0.2s;
+  line-height: 42px;
+  transition:
+    color var(--mb-motion),
+    background-color var(--mb-motion);
 }
 
 .sidebar-menu .el-menu-item:hover {
-  background: rgba(108, 155, 207, 0.06);
   color: var(--mb-primary);
+  background: var(--mb-surface-muted);
 }
 
 .sidebar-menu .el-menu-item.is-active {
-  background: rgba(79, 137, 196, 0.11);
-  color: var(--mb-primary);
+  color: var(--mb-primary-dark);
+  background: var(--mb-primary-soft);
   font-weight: 600;
+  box-shadow: inset 3px 0 var(--mb-primary);
 }
 
 .sidebar-menu .el-menu-item .el-icon {
   color: inherit;
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .menu-label-row {
@@ -431,41 +414,38 @@ onUnmounted(() => {
 }
 
 .menu-unread-badge {
-  margin-left: auto;
-  flex: 0 0 auto;
   min-width: 18px;
   height: 18px;
+  margin-left: auto;
   padding: 0 5px;
-  border-radius: 9px;
-  background: #f56c6c;
+  flex: 0 0 auto;
+  border-radius: 4px;
   color: #fff;
-  font-size: 11px;
+  background: var(--mb-danger);
+  font-size: 13px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 4px rgba(245, 108, 108, 0.28);
 }
 
-/* ===== 主内容区 ===== */
 .layout-main {
-  padding: 24px;
-  background: var(--mb-bg);
+  padding: 26px;
   overflow-y: auto;
+  background: var(--mb-bg);
 }
 
-/* ===== 移动端适配 ===== */
 @media (max-width: 768px) {
   .layout-aside {
     position: fixed;
-    top: 60px;
-    left: 0;
+    top: var(--mb-header-height);
     bottom: 0;
+    left: 0;
     z-index: 1000;
-    width: 220px !important;
+    width: 224px !important;
     transform: translateX(-100%);
-    transition: transform 0.28s ease;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--mb-shadow);
+    transition: transform var(--mb-motion);
   }
 
   .layout-aside.aside-mobile-open {
@@ -473,11 +453,7 @@ onUnmounted(() => {
   }
 
   .layout-aside.aside-collapsed {
-    width: 220px !important;
-  }
-
-  .logo-sub {
-    display: none;
+    width: 224px !important;
   }
 
   .layout-header {
@@ -485,10 +461,29 @@ onUnmounted(() => {
   }
 
   .layout-main {
-    padding: 16px;
+    padding: 18px 16px 24px;
+  }
+
+  :deep(.app-brand-copy small) {
+    display: none;
   }
 }
-</style>
 
+/* Editorial workbench layout */
+.layout-header { border-bottom-color: var(--mb-border-strong); box-shadow: none !important; }
+.collapse-btn { border-radius: 2px !important; }
+.user-dropdown-trigger { border-radius: 2px !important; }
+.user-avatar { border-radius: 3px !important; }
+.layout-aside { background: var(--mb-card) !important; border-right-color: var(--mb-border) !important; }
+.sidebar-menu { padding: 8px 0 !important; }
+.sidebar-menu:not(.el-menu--collapse) { width: 204px !important; }
+.sidebar-menu .el-menu-item { height: 38px !important; margin: 0 !important; padding-left: 16px !important; border-left: 2px solid transparent; border-radius: 0 !important; color: var(--mb-text-secondary) !important; font-size: 13px !important; line-height: 38px !important; box-shadow: none !important; }
+.sidebar-menu .el-menu-item:hover { background: var(--mb-surface-muted) !important; color: var(--mb-text) !important; }
+.sidebar-menu .el-menu-item.is-active { background: transparent !important; color: var(--mb-primary-dark) !important; border-left-color: var(--mb-primary); font-weight: 620 !important; box-shadow: none !important; }
+.sidebar-menu .el-menu-item .el-icon { font-size: 15px !important; }
+.menu-unread-badge { min-width: 16px !important; height: 16px !important; border-radius: 2px !important; font-size: 13px !important; line-height: 16px !important; }
+.layout-main { padding: 24px !important; }
+@media (max-width: 768px) { .layout-aside { width: 204px !important; } .layout-aside.aside-collapsed { width: 204px !important; } .layout-main { padding: 18px 14px 24px !important; } }
+</style>
 
 

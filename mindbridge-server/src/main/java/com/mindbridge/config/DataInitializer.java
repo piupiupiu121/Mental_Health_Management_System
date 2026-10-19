@@ -4,10 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mindbridge.entity.AlertRecord;
 import com.mindbridge.entity.ConversationMessage;
 import com.mindbridge.entity.ConversationSession;
+import com.mindbridge.entity.CounselorProfile;
+import com.mindbridge.entity.CounselorSchedule;
 import com.mindbridge.entity.User;
 import com.mindbridge.mapper.AlertRecordMapper;
 import com.mindbridge.mapper.ConversationMessageMapper;
 import com.mindbridge.mapper.ConversationSessionMapper;
+import com.mindbridge.mapper.CounselorProfileMapper;
+import com.mindbridge.mapper.CounselorScheduleMapper;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.util.AESUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -33,6 +38,12 @@ public class DataInitializer implements ApplicationRunner {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private CounselorProfileMapper counselorProfileMapper;
+
+    @Autowired
+    private CounselorScheduleMapper counselorScheduleMapper;
 
     @Autowired
     private AlertRecordMapper alertRecordMapper;
@@ -58,6 +69,7 @@ public class DataInitializer implements ApplicationRunner {
         try {
             seedAdmin();
             seedCounselor();
+            seedCounselorAppointmentDefaults();
             seedDemoAlerts();
             linkDemoSessions();
         } catch (Exception e) {
@@ -106,6 +118,49 @@ public class DataInitializer implements ApplicationRunner {
     /**
      * 创建演示预警数据（仅当预警表为空时插入，避免重复）
      */
+    /** 为测试疏导师补齐资料和每周默认排班。 */
+    private void seedCounselorAppointmentDefaults() {
+        User counselor = findUserByUsername("counselor");
+        if (counselor == null) {
+            return;
+        }
+        Long counselorId = counselor.getUserId();
+        LocalDateTime now = LocalDateTime.now();
+        if (counselorProfileMapper.selectCount(new LambdaQueryWrapper<CounselorProfile>()
+                .eq(CounselorProfile::getCounselorId, counselorId)) == 0) {
+            CounselorProfile profile = new CounselorProfile();
+            profile.setCounselorId(counselorId);
+            profile.setSpecialties("情绪压力,焦虑调节,人际关系,自我成长");
+            profile.setIntroduction("专注情绪压力与自我成长议题，以稳定、温和的方式陪伴来访者梳理困扰。");
+            profile.setExperienceYears(5);
+            profile.setConsultationModes("text,voice,video");
+            profile.setCreateTime(now);
+            profile.setUpdateTime(now);
+            counselorProfileMapper.insert(profile);
+            log.info("[数据初始化] 已为疏导师 {} 创建默认资料", counselorId);
+        }
+        if (counselorScheduleMapper.selectCount(new LambdaQueryWrapper<CounselorSchedule>()
+                .eq(CounselorSchedule::getCounselorId, counselorId)) == 0) {
+            for (int weekday = 1; weekday <= 5; weekday++) {
+                insertSchedule(counselorId, weekday, LocalTime.of(9, 0), LocalTime.of(12, 0), now);
+                insertSchedule(counselorId, weekday, LocalTime.of(14, 0), LocalTime.of(18, 0), now);
+            }
+            log.info("[数据初始化] 已为疏导师 {} 创建工作日默认排班", counselorId);
+        }
+    }
+
+    private void insertSchedule(Long counselorId, int weekday, LocalTime start, LocalTime end,
+                                LocalDateTime now) {
+        CounselorSchedule schedule = new CounselorSchedule();
+        schedule.setCounselorId(counselorId);
+        schedule.setWeekday(weekday);
+        schedule.setStartTime(start);
+        schedule.setEndTime(end);
+        schedule.setEnabled(1);
+        schedule.setCreateTime(now);
+        schedule.setUpdateTime(now);
+        counselorScheduleMapper.insert(schedule);
+    }
     private void seedDemoAlerts() {
         if (alertRecordMapper.selectCount(null) > 0) {
             log.info("[数据初始化] 预警表已有数据，跳过演示预警数据插入");

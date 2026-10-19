@@ -5,7 +5,10 @@ import type { ApiResponse } from "./index";
 export interface AlertItem {
   id: number;
   userCode: string;
+  sourceType: "chat" | "emotion_checkin" | "assessment";
+  sourceLabel: string;
   riskLevel: "high" | "medium" | "low";
+  riskScore?: number;
   status: "pending" | "processing" | "closed" | "ignored";
   triggerContent: string;
   riskKeywords: string;
@@ -55,21 +58,57 @@ export interface AlertMessage {
   createTime: string;
 }
 
+export interface EmotionTrendPoint {
+  date: string;
+  emotionType: string;
+  intensity: number;
+}
+
+/** 情绪打卡预警上下文 */
+export interface AlertEmotionContext {
+  checkinId: number;
+  checkinDate: string;
+  emotionType: string;
+  intensity: number;
+  tags?: string | null;
+  diaryText?: string | null;
+  riskScore?: number;
+  riskReasons: string[];
+  checkinTime: string;
+  trend: EmotionTrendPoint[];
+}
+
 /** 脱敏会话详情 */
 export interface AlertSessionDetail {
   alertId: number;
   userCode: string;
+  sourceType: "chat" | "emotion_checkin" | "assessment";
+  sourceLabel: string;
   riskLevel: "high" | "medium" | "low";
+  riskScore?: number;
   status: "pending" | "processing" | "closed" | "ignored";
   triggerContent: string;
   riskKeywords: string;
   judgeBasis: string;
   counselorName?: string;
   createTime: string;
+  qualityFeedbackType?: string | null;
+  qualityFeedbackReason?: string | null;
+  emotionContext?: AlertEmotionContext | null;
   sessionId?: number;
   sessionTitle?: string;
   sessionStartTime?: string;
   messages: AlertMessage[];
+}
+
+export interface AlertQualityFeedbackPayload {
+  feedbackType: "false_positive" | "confirmed";
+  reason?: string;
+}
+
+/** 提交预警质量反馈 */
+export function submitAlertQualityFeedback(alertId: number, payload: AlertQualityFeedbackPayload): Promise<ApiResponse<void>> {
+  return request.post(`/api/alert/${alertId}/quality-feedback`, payload).then((res) => res.data);
 }
 
 /** 获取脱敏会话详情 */

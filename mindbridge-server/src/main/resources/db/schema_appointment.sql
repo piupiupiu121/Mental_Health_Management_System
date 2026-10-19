@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS `counselor_appointment` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '预约ID',
+  `user_id` BIGINT NOT NULL COMMENT '来访者用户ID',
+  `counselor_id` BIGINT NOT NULL COMMENT '心理疏导师用户ID',
+  `appointment_date` DATE NOT NULL COMMENT '预约日期',
+  `start_time` TIME NOT NULL COMMENT '开始时间',
+  `end_time` TIME NOT NULL COMMENT '结束时间',
+  `consultation_type` VARCHAR(32) NOT NULL DEFAULT 'text' COMMENT '咨询方式: text/voice/video',
+  `topic` VARCHAR(500) NOT NULL COMMENT '咨询主题',
+  `contact_preference` VARCHAR(50) DEFAULT NULL COMMENT '联系方式偏好',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending' COMMENT '状态: pending/confirmed/completed/cancelled',
+  `user_note` VARCHAR(1000) DEFAULT NULL COMMENT '来访者补充说明',
+  `counselor_note` VARCHAR(1000) DEFAULT NULL COMMENT '疏导师备注/取消原因',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_appointment_user_date` (`user_id`, `appointment_date`),
+  KEY `idx_appointment_counselor_slot` (`counselor_id`, `appointment_date`, `start_time`),
+  KEY `idx_appointment_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='心理疏导师预约记录';

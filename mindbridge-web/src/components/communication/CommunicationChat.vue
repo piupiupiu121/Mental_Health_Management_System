@@ -247,7 +247,7 @@ onUnmounted(disconnect);
   background: #fff;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(108, 155, 207, 0.12);
+  border: 1px solid rgba(47, 107, 98, 0.12);
 }
 
 .chat-head {
@@ -267,28 +267,28 @@ onUnmounted(disconnect);
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: var(--mb-primary);
 }
 
 .head-name {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2d2a;
 }
 
 .head-status {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7973;
 }
 
 .dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #c0c4cc;
+  background: #8a9691;
 }
 
 .dot.online {
@@ -313,7 +313,7 @@ onUnmounted(disconnect);
 
 .empty-tip p {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .msg-row {
@@ -340,14 +340,14 @@ onUnmounted(disconnect);
 }
 
 .msg-row.mine .bubble {
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
+  background: var(--mb-primary);
   color: #fff;
   border-bottom-right-radius: 3px;
 }
 
 .msg-row.peer .bubble {
   background: #fff;
-  color: #303133;
+  color: #1f2d2a;
   border: 1px solid #e6ebf2;
   border-bottom-left-radius: 3px;
 }
@@ -355,7 +355,7 @@ onUnmounted(disconnect);
 .msg-meta {
   display: flex;
   gap: 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: #b3b8c0;
   margin-top: 4px;
 }
@@ -366,7 +366,7 @@ onUnmounted(disconnect);
 
 .sys-bubble {
   max-width: 88%;
-  background: rgba(108, 155, 207, 0.08);
+  background: rgba(47, 107, 98, 0.08);
   color: #6a7078;
   font-size: 12.5px;
   line-height: 1.7;
@@ -374,7 +374,7 @@ onUnmounted(disconnect);
   word-break: break-word;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px dashed rgba(108, 155, 207, 0.25);
+  border: 1px dashed rgba(47, 107, 98, 0.25);
 }
 
 .chat-input {
@@ -397,8 +397,18 @@ onUnmounted(disconnect);
 .closed-tip {
   flex: 1;
   text-align: center;
-  color: #909399;
-  font-size: 13px;
+  color: #6b7973;
+  font-size: 14px;
   padding: 18px 0;
 }
+
+/* Final visual pass */
+.comm-chat { border-color: var(--mb-border); background: var(--mb-card); }
+.chat-head { border-bottom-color: var(--mb-border); background: var(--mb-surface-muted); }
+.head-avatar { border-radius: 8px; }
+.chat-body { background: var(--mb-bg); }
+.msg-row.mine .bubble { border-bottom-right-radius: 3px; }
+.msg-row.peer .bubble { border-color: var(--mb-border); border-bottom-left-radius: 3px; }
+.sys-bubble { border-radius: 8px; }
+.chat-input { border-top-color: var(--mb-border); background: var(--mb-card); }
 </style>

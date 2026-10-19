@@ -10,6 +10,7 @@ import {
   Star,
   Timer,
 } from "@element-plus/icons-vue";
+import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
 import { getWorkStatistics } from "@/api/workStatistics";
 import type { WorkStatistics } from "@/api/workStatistics";
 
@@ -42,8 +43,8 @@ const summaryCards = computed(() => {
       unit: "例",
       hint: `跟进中 ${overview.processingCases} · 已结案 ${overview.closedCases}`,
       icon: Files,
-      color: "#6C9BCF",
-      background: "rgba(108, 155, 207, 0.12)",
+      color: "#2f6b62",
+      background: "rgba(47, 107, 98, 0.12)",
     },
     {
       label: "跟进中",
@@ -51,7 +52,7 @@ const summaryCards = computed(() => {
       unit: "例",
       hint: `待回访 ${overview.pendingReturnVisits} · 逾期 ${overview.overdueReturnVisits}`,
       icon: Timer,
-      color: "#E6A23C",
+      color: "#a9773e",
       background: "rgba(230, 162, 60, 0.12)",
     },
     {
@@ -60,8 +61,8 @@ const summaryCards = computed(() => {
       unit: "例",
       hint: `结案率 ${overview.completionRate.toFixed(1)}%`,
       icon: CircleCheck,
-      color: "#7DCEA0",
-      background: "rgba(125, 206, 160, 0.14)",
+      color: "#4f7f65",
+      background: "rgba(79, 127, 101, 0.14)",
     },
     {
       label: "本期工作记录",
@@ -69,8 +70,8 @@ const summaryCards = computed(() => {
       unit: "条",
       hint: `跟进 ${period.followUps} · 回访 ${period.returnVisits} · 沟通 ${period.communications}`,
       icon: DataLine,
-      color: "#A683DA",
-      background: "rgba(166, 131, 218, 0.12)",
+      color: "#c67a52",
+      background: "rgba(198, 122, 82, 0.12)",
     },
     {
       label: "回访待办",
@@ -78,8 +79,8 @@ const summaryCards = computed(() => {
       unit: "项",
       hint: `待回访 ${overview.pendingReturnVisits} · 已逾期 ${overview.overdueReturnVisits}`,
       icon: AlarmClock,
-      color: "#F56C6C",
-      background: "rgba(245, 108, 108, 0.12)",
+      color: "#b5443e",
+      background: "rgba(181, 68, 62, 0.12)",
     },
     {
       label: "综合服务评分",
@@ -87,7 +88,7 @@ const summaryCards = computed(() => {
       unit: stats.value.feedback.count > 0 ? "分" : "",
       hint: `基于 ${stats.value.feedback.count} 份案例反馈`,
       icon: Star,
-      color: "#E6A23C",
+      color: "#a9773e",
       background: "rgba(230, 162, 60, 0.12)",
     },
   ];
@@ -190,22 +191,22 @@ function renderTrendChart() {
   if (!chart) return;
   const points = stats.value.trend;
   chart.setOption({
-    color: ["#6C9BCF", "#7DCEA0", "#F56C6C", "#A683DA", "#E6A23C"],
+    color: ["#2f6b62", "#4f7f65", "#b5443e", "#c67a52", "#a9773e"],
     tooltip: { trigger: "axis" },
-    legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#606266" } },
+    legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#4f5f59" } },
     grid: { left: 12, right: 16, top: 42, bottom: 12, containLabel: true },
     xAxis: {
       type: "category",
       boundaryGap: true,
       data: points.map((item) => item.date.slice(5)),
-      axisLabel: { color: "#909399", interval: points.length > 45 ? 6 : points.length > 20 ? 3 : 0 },
+      axisLabel: { color: "#6b7973", interval: points.length > 45 ? 6 : points.length > 20 ? 3 : 0 },
       axisLine: { lineStyle: { color: "#E4E7ED" } },
       axisTick: { show: false },
     },
     yAxis: {
       type: "value",
       minInterval: 1,
-      axisLabel: { color: "#909399" },
+      axisLabel: { color: "#6b7973" },
       splitLine: { lineStyle: { color: "#F0F2F5" } },
     },
     series: [
@@ -224,16 +225,16 @@ function renderRiskChart() {
   if (!chart) return;
   const data = stats.value.riskDistribution.filter((item) => item.value > 0);
   chart.setOption({
-    color: ["#F56C6C", "#E6A23C", "#8AB4D4"],
+    color: ["#b5443e", "#a9773e", "#8AB4D4"],
     tooltip: { trigger: "item", formatter: "{b}<br/>{c} 例 ({d}%)" },
-    legend: { bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#606266" } },
+    legend: { bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#4f5f59" } },
     series: [{
       type: "pie",
       radius: ["48%", "70%"],
       center: ["50%", "44%"],
       avoidLabelOverlap: true,
       itemStyle: { borderColor: "#fff", borderWidth: 3, borderRadius: 5 },
-      label: { color: "#606266", formatter: "{b}\n{c} 例" },
+      label: { color: "#4f5f59", formatter: "{b}\n{c} 例" },
       data: data.map((item) => ({ name: item.name, value: item.value })),
     }],
   }, true);
@@ -245,16 +246,16 @@ function renderActionChart() {
   if (!chart) return;
   const items = [...stats.value.actionDistribution].reverse();
   chart.setOption({
-    color: ["#7DCEA0"],
+    color: ["#4f7f65"],
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 12, right: 24, top: 10, bottom: 8, containLabel: true },
-    xAxis: { type: "value", minInterval: 1, axisLabel: { color: "#909399" }, splitLine: { lineStyle: { color: "#F0F2F5" } } },
-    yAxis: { type: "category", data: items.map((item) => item.name), axisLabel: { color: "#606266" }, axisLine: { show: false }, axisTick: { show: false } },
+    xAxis: { type: "value", minInterval: 1, axisLabel: { color: "#6b7973" }, splitLine: { lineStyle: { color: "#F0F2F5" } } },
+    yAxis: { type: "category", data: items.map((item) => item.name), axisLabel: { color: "#4f5f59" }, axisLine: { show: false }, axisTick: { show: false } },
     series: [{
       type: "bar",
       barWidth: 16,
       itemStyle: { borderRadius: [0, 8, 8, 0] },
-      label: { show: true, position: "right", color: "#909399" },
+      label: { show: true, position: "right", color: "#6b7973" },
       data: items.map((item) => item.value),
     }],
   }, true);
@@ -266,7 +267,7 @@ function renderFeedbackChart() {
   if (!chart) return;
   const feedback = stats.value.feedback;
   chart.setOption({
-    color: ["#6C9BCF"],
+    color: ["#2f6b62"],
     tooltip: {},
     radar: {
       center: ["50%", "48%"],
@@ -278,7 +279,7 @@ function renderFeedbackChart() {
         { name: "沟通", max: 5 },
         { name: "帮助", max: 5 },
       ],
-      axisName: { color: "#606266" },
+      axisName: { color: "#4f5f59" },
       splitLine: { lineStyle: { color: "#E8EEF5" } },
       splitArea: { areaStyle: { color: ["#FBFCFE", "#F5F8FC"] } },
       axisLine: { lineStyle: { color: "#E8EEF5" } },
@@ -352,9 +353,9 @@ onUnmounted(() => {
       <div>
         <div class="title-row">
           <h2>{{ isAdmin ? "工作统计总览" : "个人工作统计" }}</h2>
-          <el-tag :type="isAdmin ? 'warning' : 'primary'" effect="light" round>
+          <AppStatusBadge :tone="isAdmin ? 'warning' : 'primary'">
             {{ isAdmin ? "平台全量" : "个人数据" }}
-          </el-tag>
+          </AppStatusBadge>
         </div>
         <p>{{ isAdmin ? "汇总平台预警承接、人工跟进与服务反馈数据。" : "记录每一次承接、跟进与回访，让工作投入清晰可见。" }}</p>
       </div>
@@ -391,7 +392,7 @@ onUnmounted(() => {
         <template #header>
           <div class="card-head">
             <div><strong>工作量趋势</strong><span>按日汇总跟进、回访、沟通与结案</span></div>
-            <el-tag type="info" effect="plain">{{ stats.range.days }} 天</el-tag>
+            <AppStatusBadge tone="neutral" :dot="false">{{ stats.range.days }} 天</AppStatusBadge>
           </div>
         </template>
         <div ref="trendChartRef" class="chart trend-chart"></div>
@@ -448,7 +449,7 @@ onUnmounted(() => {
           <template #default="{ row }"><span class="user-code">{{ row.userCode || "—" }}</span></template>
         </el-table-column>
         <el-table-column label="动作" width="110">
-          <template #default="{ row }"><el-tag :type="actionTagType(row.actionType)" effect="plain">{{ actionLabel(row.actionType) }}</el-tag></template>
+          <template #default="{ row }"><AppStatusBadge :tone="actionTagType(row.actionType)">{{ actionLabel(row.actionType) }}</AppStatusBadge></template>
         </el-table-column>
         <el-table-column prop="content" label="处理内容" min-width="360" show-overflow-tooltip>
           <template #default="{ row }">{{ row.content || "—" }}</template>
@@ -463,7 +464,7 @@ onUnmounted(() => {
   max-width: 1440px;
   min-height: 100%;
   margin: 0 auto;
-  color: #303133;
+  color: #1f2d2a;
 }
 
 .page-head {
@@ -488,8 +489,8 @@ onUnmounted(() => {
 
 .page-head p {
   margin: 7px 0 0;
-  color: #909399;
-  font-size: 13px;
+  color: #6b7973;
+  font-size: 14px;
 }
 
 .page-actions {
@@ -506,11 +507,11 @@ onUnmounted(() => {
   gap: 12px;
   padding: 10px 14px;
   margin-bottom: 14px;
-  border: 1px solid rgba(108, 155, 207, 0.12);
+  border: 1px solid rgba(47, 107, 98, 0.12);
   border-radius: 10px;
-  background: rgba(108, 155, 207, 0.055);
+  background: rgba(47, 107, 98, 0.055);
   color: #7b8794;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stat-grid {
@@ -521,7 +522,7 @@ onUnmounted(() => {
 }
 
 .stat-card {
-  border: 1px solid #eef2f6;
+  border: 1px solid #e7ebe6;
   border-radius: 15px;
   box-shadow: 0 3px 14px rgba(32, 72, 110, 0.04);
   transition: transform 0.22s ease, box-shadow 0.22s ease;
@@ -556,7 +557,7 @@ onUnmounted(() => {
 .stat-label {
   display: block;
   color: #7b8794;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .stat-content strong {
@@ -570,8 +571,8 @@ onUnmounted(() => {
 
 .stat-content strong small {
   margin-left: 3px;
-  color: #909399;
-  font-size: 12px;
+  color: #6b7973;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -579,7 +580,7 @@ onUnmounted(() => {
   margin: 7px 0 0;
   overflow: hidden;
   color: #a0a8b3;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -598,7 +599,7 @@ onUnmounted(() => {
 
 .chart-card,
 .recent-card {
-  border: 1px solid #eef2f6;
+  border: 1px solid #e7ebe6;
   border-radius: 15px;
   box-shadow: 0 3px 14px rgba(32, 72, 110, 0.04);
 }
@@ -606,7 +607,7 @@ onUnmounted(() => {
 .chart-card :deep(.el-card__header),
 .recent-card :deep(.el-card__header) {
   padding: 16px 18px 13px;
-  border-bottom-color: #eef2f6;
+  border-bottom-color: #e7ebe6;
 }
 
 .chart-card :deep(.el-card__body) {
@@ -630,12 +631,12 @@ onUnmounted(() => {
   display: block;
   margin-top: 4px;
   color: #a0a8b3;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .feedback-count {
   margin-top: 0 !important;
-  color: #6c9bcf !important;
+  color: #2f6b62 !important;
   font-variant-numeric: tabular-nums;
 }
 
@@ -668,12 +669,12 @@ onUnmounted(() => {
 }
 
 .recent-card :deep(.el-table th.el-table__cell) {
-  background: #fafcff;
+  background: #f7f4ed;
   color: #66758a;
 }
 
 .user-code {
-  color: #6c9bcf;
+  color: #2f6b62;
   font-family: "Consolas", monospace;
   font-weight: 600;
 }

@@ -2,7 +2,9 @@
 import { ref, onMounted, nextTick, onUnmounted } from "vue";
 import { useRouter, onBeforeRouteUpdate } from "vue-router";
 import { useUserStore } from "@/stores/user";
-import { ChatDotRound, EditPen, Document, Calendar, Sunny, WarningFilled } from "@element-plus/icons-vue";
+import { ArrowRight, ChatDotRound, Document, EditPen, Sunny, WarningFilled } from "@element-plus/icons-vue";
+import AppButton from "@/components/common/AppButton.vue";
+import AppEmptyState from "@/components/common/AppEmptyState.vue";
 import { ElMessageBox, ElMessage } from "element-plus";
 import * as echarts from "echarts";
 import request from "@/api/index";
@@ -43,36 +45,34 @@ const mindfulnessTips = [
 ];
 const todayTip = ref(mindfulnessTips[Math.floor(Math.random() * mindfulnessTips.length)]);
 
-// ===== 功能卡片 =====
+// ===== 快捷入口 =====
 const featureCards = [
   {
     icon: ChatDotRound,
-    iconColor: "#6C9BCF",
-    bgColor: "rgba(108, 155, 207, 0.10)",
     title: "AI 对话疏导",
-    desc: "向你的专属倾听者倾诉",
-    btnText: "立刻倾诉",
+    desc: "整理此刻的感受，从一句话开始",
+    btnText: "继续对话",
     route: "/user/chat",
+    tone: "primary",
   },
   {
     icon: EditPen,
-    iconColor: "#7DCEA0",
-    bgColor: "rgba(125, 206, 160, 0.10)",
     title: "情绪打卡",
-    desc: "记录这一刻的真实感受",
-    btnText: "去打卡",
+    desc: "记下今天真实的状态",
+    btnText: "开始记录",
     route: "/user/checkin",
+    tone: "sage",
   },
   {
     icon: Document,
-    iconColor: "#A683DA",
-    bgColor: "rgba(166, 131, 218, 0.10)",
     title: "心理测评",
-    desc: "科学量表，了解心理状态",
-    btnText: "开始测评",
+    desc: "用标准量表了解当前状态",
+    btnText: "查看测评",
     route: "/user/assessment",
+    tone: "clay",
   },
 ];
+const primaryAction = featureCards[0]!;
 
 function goRoute(path: string) {
   router.push(path);
@@ -143,14 +143,14 @@ function initCharts() {
       data: trendData.value.map((d) => d.date.slice(5)),
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: "#909399", fontSize: 12 },
+      axisLabel: { color: "#6b7973", fontSize: 12 },
     },
     yAxis: {
       type: "value",
       min: 0,
       max: 5,
-      splitLine: { lineStyle: { color: "#f0f2f5", type: "dashed" } },
-      axisLabel: { color: "#909399", fontSize: 11 },
+      splitLine: { lineStyle: { color: "#e7ebe6", type: "dashed" } },
+      axisLabel: { color: "#6b7973", fontSize: 11 },
     },
     series: [
       {
@@ -159,12 +159,12 @@ function initCharts() {
         symbol: "circle",
         symbolSize: 8,
         data: trendData.value.map((d) => d.intensity),
-        lineStyle: { color: "#7DCEA0", width: 3 },
-        itemStyle: { color: "#7DCEA0" },
+        lineStyle: { color: "#245b52", width: 3 },
+        itemStyle: { color: "#245b52" },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: "rgba(125, 206, 160, 0.30)" },
-            { offset: 1, color: "rgba(125, 206, 160, 0.02)" },
+            { offset: 0, color: "rgba(47, 107, 98, 0.20)" },
+            { offset: 1, color: "rgba(47, 107, 98, 0.02)" },
           ]),
         },
       },
@@ -186,7 +186,7 @@ function initCharts() {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
-        color: "#909399",
+        color: "#6b7973",
         fontSize: 12,
         interval: 0,
         rotate: tagData.value.length > 5 ? 30 : 0,
@@ -195,8 +195,8 @@ function initCharts() {
     yAxis: {
       type: "value",
       min: 0,
-      splitLine: { lineStyle: { color: "#f0f2f5", type: "dashed" } },
-      axisLabel: { color: "#909399", fontSize: 11 },
+      splitLine: { lineStyle: { color: "#e7ebe6", type: "dashed" } },
+      axisLabel: { color: "#6b7973", fontSize: 11 },
     },
     series: [
       {
@@ -205,7 +205,7 @@ function initCharts() {
         borderRadius: [4, 4, 0, 0],
         data: tagData.value.map((d) => ({
           value: d.value,
-          itemStyle: { color: "#6C9BCF" },
+          itemStyle: { color: "#245b52" },
         })),
       },
     ],
@@ -226,7 +226,7 @@ function showEmergency() {
       <p>📞 <strong>全国心理援助热线</strong>：400-161-9995</p>
       <p>📞 <strong>北京心理危机研究与干预中心</strong>：010-82951332</p>
       <p>📞 <strong>生命热线</strong>：400-821-1215</p>
-      <p style="margin-top:12px;font-size:13px;color:#999;">他们24小时在线，随时愿意倾听。</p>
+      <p style="margin-top:12px;font-size: 14px;color:#999;">他们24小时在线，随时愿意倾听。</p>
     </div>`,
     "专业心理援助",
     { dangerouslyUseHTMLString: true, confirmButtonText: "我知道了" }
@@ -253,409 +253,487 @@ onUnmounted(() => {
   chartBar?.dispose();
 });
 </script>
-
 <template>
   <div class="dashboard">
-    <!-- ===== 欢迎区 ===== -->
-    <section class="welcome-section">
-      <div class="welcome-text">
-        <h1 class="greeting">{{ greeting }}，<span class="user-name">{{ userStore.username || "用户" }}</span></h1>
-        <p class="quote">{{ randomQuote }}</p>
+    <header class="welcome-section">
+      <div>
+        <p class="welcome-kicker">{{ dateStr }}</p>
+        <h1>{{ greeting }}，<span>{{ userStore.username || "用户" }}</span></h1>
+        <p class="welcome-quote">{{ randomQuote }}</p>
       </div>
-      <div class="date-badge">
-        <el-icon style="margin-right:6px;font-size:15px;"><Calendar /></el-icon>
-        {{ dateStr }}
-      </div>
+      <span class="welcome-mark">DAILY RECORD</span>
+    </header>
+
+    <section class="support-line" @click="showEmergency">
+      <span class="support-icon"><el-icon><WarningFilled /></el-icon></span>
+      <p>
+        <strong>如果你此刻有伤害自己的想法，请优先联系专业援助。</strong>
+        <span>平台提供 24 小时心理援助热线与危机干预指引。</span>
+      </p>
+      <button type="button">查看援助方式</button>
     </section>
 
-    <section class="safety-banner" @click="showEmergency">
-      <div class="safety-icon"><el-icon :size="23"><WarningFilled /></el-icon></div>
-      <div class="safety-copy">
-        <strong>如果此刻有伤害自己的想法，请立即寻求专业帮助</strong>
-        <span>平台提供 24 小时心理援助热线与危机干预指引</span>
-      </div>
-      <el-button type="danger" round plain>查看援助方式</el-button>
-    </section>
-
-    <!-- ===== 核心功能三卡片 ===== -->
-    <section class="feature-cards">
-      <div
-        v-for="card in featureCards"
-        :key="card.title"
-        class="feature-card"
-        @click="goRoute(card.route)"
-      >
-        <div class="card-icon" :style="{ background: card.bgColor, color: card.iconColor }">
-          <el-icon :size="28"><component :is="card.icon" /></el-icon>
+    <section class="workbench-grid">
+      <article class="primary-section">
+        <span class="section-label">优先入口</span>
+        <div class="primary-heading">
+          <span class="action-index">01</span>
+          <div>
+            <h2>{{ primaryAction.title }}</h2>
+            <p>{{ primaryAction.desc }}</p>
+          </div>
         </div>
-        <h3 class="card-title">{{ card.title }}</h3>
-        <p class="card-desc">{{ card.desc }}</p>
-        <el-button
-          class="card-btn"
-          :style="{ '--btn-color': card.iconColor }"
-          round
-          @click.stop="goRoute(card.route)"
+        <div class="primary-actions">
+          <AppButton variant="primary" @click="goRoute(primaryAction.route)">{{ primaryAction.btnText }}</AppButton>
+          <span>从一句话开始，不需要先整理好情绪。</span>
+        </div>
+        <div class="recent-note">
+          <span>最近一次对话</span>
+          <p>我们可以先从最具体的那件事说起。</p>
+        </div>
+      </article>
+
+      <nav class="secondary-stack" aria-label="其他快捷入口">
+        <button
+          v-for="(card, index) in featureCards.slice(1)"
+          :key="card.title"
+          type="button"
+          class="secondary-row"
+          @click="goRoute(card.route)"
         >
-          {{ card.btnText }}
-        </el-button>
-      </div>
+          <span class="action-index">{{ String(index + 2).padStart(2, "0") }}</span>
+          <span class="secondary-copy">
+            <strong>{{ card.title }}</strong>
+            <p>{{ card.desc }}</p>
+          </span>
+          <el-icon><ArrowRight /></el-icon>
+        </button>
+      </nav>
     </section>
 
-    <!-- ===== 数据概览区 ===== -->
-    <section class="data-section">
-      <div class="data-card chart-card">
-        <h3 class="chart-title">
-          最近 7 天情绪趋势
-          <el-tag v-if="loading" size="small" type="info" effect="plain" style="margin-left:8px;">加载中...</el-tag>
-        </h3>
-        <div v-if="!loading && trendData.length === 0" class="empty-state">
-          <el-icon :size="40" color="#c0c4cc"><EditPen /></el-icon>
-          <p class="empty-text">暂无情绪数据，快去写第一篇日记吧</p>
-          <el-button size="small" round type="primary" @click="goRoute('/user/checkin')">去打卡</el-button>
-        </div>
+    <section class="data-grid">
+      <section class="data-panel">
+        <header class="panel-head">
+          <div>
+            <span class="section-label">情绪记录</span>
+            <h2>最近 7 天情绪趋势</h2>
+          </div>
+          <span v-if="loading" class="panel-meta">加载中</span>
+        </header>
+
+        <AppEmptyState
+          v-if="!loading && trendData.length === 0"
+          compact
+          title="还没有情绪记录"
+          description="完成第一次打卡后，这里会开始形成你的情绪轨迹。"
+        >
+          <template #actions>
+            <AppButton size="sm" @click="goRoute('/user/checkin')">去打卡</AppButton>
+          </template>
+        </AppEmptyState>
         <div v-else id="mood-line-chart" class="chart-container" />
-      </div>
-      <div class="data-card chart-card">
-        <h3 class="chart-title">
-          本周情绪标签统计
-          <el-tag v-if="loading" size="small" type="info" effect="plain" style="margin-left:8px;">加载中...</el-tag>
-        </h3>
-        <div v-if="!loading && tagData.length === 0" class="empty-state">
-          <el-icon :size="40" color="#c0c4cc"><EditPen /></el-icon>
-          <p class="empty-text">暂无情绪数据，快去写第一篇日记吧</p>
-          <el-button size="small" round type="primary" @click="goRoute('/user/checkin')">去打卡</el-button>
-        </div>
+      </section>
+
+      <section class="data-panel">
+        <header class="panel-head">
+          <div>
+            <span class="section-label">一周回顾</span>
+            <h2>情绪标签统计</h2>
+          </div>
+          <span v-if="loading" class="panel-meta">加载中</span>
+        </header>
+
+        <AppEmptyState
+          v-if="!loading && tagData.length === 0"
+          compact
+          title="暂无标签数据"
+          description="记录情绪时添加标签，会更容易看见重复出现的主题。"
+        >
+          <template #actions>
+            <AppButton size="sm" @click="goRoute('/user/checkin')">去记录</AppButton>
+          </template>
+        </AppEmptyState>
         <div v-else id="mood-bar-chart" class="chart-container" />
-      </div>
+      </section>
     </section>
 
-    <!-- ===== 底部区域 ===== -->
-    <section class="bottom-section">
-      <div class="tip-card">
-        <div class="tip-left">
-          <el-icon :size="22" color="#6C9BCF"><Sunny /></el-icon>
-        </div>
-        <div class="tip-right">
-          <p class="tip-label">今日正念小知识</p>
-          <p class="tip-text">{{ todayTip }}</p>
+    <section class="insight-row">
+      <div class="insight-card">
+        <span class="insight-icon"><el-icon><Sunny /></el-icon></span>
+        <div>
+          <span class="section-label">今日练习</span>
+          <p>{{ todayTip }}</p>
         </div>
       </div>
-
+      <button class="insight-link" type="button" @click="goRoute('/user/trends')">
+        <span>查看完整历史趋势</span>
+        <el-icon><ArrowRight /></el-icon>
+      </button>
     </section>
   </div>
 </template>
 
 <style scoped>
 .dashboard {
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
-/* ===== 欢迎区 ===== */
 .welcome-section {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 28px;
-  gap: 16px;
+  gap: 24px;
+  padding: 2px 0 18px;
+  border-bottom: 1px solid var(--mb-border-strong);
 }
 
-.welcome-text {
-  flex: 1;
+.welcome-kicker {
+  margin: 0 0 6px;
+  color: var(--mb-text-muted);
+  font-size: 13px;
 }
 
-.greeting {
-  font-size: 30px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 8px;
+.welcome-section h1 {
+  margin: 0;
+  color: var(--mb-text);
+  font-size: 26px;
+  font-weight: 620;
+  letter-spacing: -0.7px;
+}
+
+.welcome-section h1 span {
+  color: var(--mb-primary);
+}
+
+.welcome-quote {
+  margin: 7px 0 0;
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.welcome-mark {
+  color: var(--mb-text-muted);
+  font-family: "Consolas", monospace;
+  font-size: 13px;
   letter-spacing: 1px;
 }
 
-.user-name {
-  background: linear-gradient(135deg, #6c9bcf, #7dcea0);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.quote {
-  font-size: 16px;
-  color: #8a9aac;
-  margin: 0;
-  letter-spacing: 0.5px;
-}
-
-.date-badge {
+.support-line {
   display: flex;
   align-items: center;
-  white-space: nowrap;
-  padding: 8px 16px;
-  background: rgba(108, 155, 207, 0.08);
-  border-radius: 20px;
-  font-size: 14px;
-  color: #6c9bcf;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-/* ===== 核心功能三卡片 ===== */
-.feature-cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin-bottom: 28px;
-}
-
-.feature-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 28px 24px 24px;
-  text-align: center;
-  box-shadow: 0 2px 8px rgba(108, 155, 207, 0.06);
+  gap: 9px;
+  padding: 9px 0 9px 11px;
+  border-left: 2px solid var(--mb-danger);
+  color: var(--mb-danger);
   cursor: pointer;
-  transition: all 0.3s ease;
 }
 
-.feature-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(108, 155, 207, 0.12);
-}
-
-.card-icon {
-  width: 56px;
-  height: 56px;
+.support-icon {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  margin: 0 auto 16px;
-}
-
-.card-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 8px;
-}
-
-.card-desc {
+  flex: 0 0 auto;
   font-size: 14px;
-  color: #8a9aac;
-  margin: 0 0 18px;
+}
+
+.support-line p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.support-line strong {
+  color: #7d3732;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.support-line p span {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.support-line button {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  color: var(--mb-danger);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.workbench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.82fr);
+  gap: 32px;
+  margin-top: 28px;
+}
+
+.primary-section {
+  min-width: 0;
+}
+
+.section-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--mb-text-muted);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.65px;
+}
+
+.primary-heading {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mb-border-strong);
+}
+
+.action-index {
+  color: var(--mb-text-muted);
+  font-family: "Consolas", monospace;
+  font-size: 13px;
+}
+
+.primary-heading h2 {
+  margin: 0;
+  color: var(--mb-text);
+  font-size: 22px;
+  font-weight: 620;
+  letter-spacing: -0.4px;
+}
+
+.primary-heading p {
+  max-width: 520px;
+  margin: 7px 0 0;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.primary-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 0 40px;
+}
+
+.primary-actions > span {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+.recent-note {
+  margin: 24px 0 0 40px;
+  padding: 12px 0 12px 12px;
+  border-left: 2px solid var(--mb-border-strong);
+}
+
+.recent-note span {
+  color: var(--mb-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+.recent-note p {
+  margin: 5px 0 0;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.secondary-stack {
+  border-top: 1px solid var(--mb-border-strong);
+}
+
+.secondary-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 15px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mb-border);
+  color: var(--mb-text);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.secondary-row:hover {
+  color: var(--mb-primary);
+}
+
+.secondary-copy {
+  min-width: 0;
+}
+
+.secondary-copy strong {
+  display: block;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.secondary-copy p {
+  margin: 4px 0 0;
+  color: var(--mb-text-muted);
+  font-size: 13px;
   line-height: 1.5;
 }
 
-.card-btn {
-  padding: 8px 24px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--btn-color, #6c9bcf);
-  border: 1.5px solid var(--btn-color, #6c9bcf);
-  background: transparent;
-  transition: all 0.25s;
-}
-
-.card-btn:hover {
-  color: #fff;
-  background: var(--btn-color, #6c9bcf);
-}
-
-/* ===== 数据概览区 ===== */
-.data-section {
+.data-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 28px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+  gap: 32px;
+  margin-top: 34px;
 }
 
-.data-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(108, 155, 207, 0.06);
+.data-panel {
+  min-width: 0;
+  border-top: 1px solid var(--mb-border-strong);
 }
 
-.chart-title {
-  font-size: 15px;
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mb-border);
+}
+
+.panel-head h2 {
+  margin: 0;
+  color: var(--mb-text);
+  font-size: 14px;
   font-weight: 600;
-  color: #303133;
-  margin: 0 0 12px;
+}
+
+.panel-meta {
+  color: var(--mb-text-muted);
+  font-family: "Consolas", monospace;
+  font-size: 13px;
 }
 
 .chart-container {
   width: 100%;
-  height: 200px;
+  height: 250px;
 }
 
-.empty-state {
+.insight-row {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 200px;
-  gap: 10px;
-}
-
-.empty-text {
-  font-size: 14px;
-  color: #c0c4cc;
-  margin: 0;
-}
-
-/* ===== 底部区域 ===== */
-.bottom-section {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 20px;
   align-items: stretch;
+  gap: 24px;
+  margin-top: 28px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mb-border-strong);
+  border-bottom: 1px solid var(--mb-border);
 }
 
-.tip-card {
+.insight-card {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(108, 155, 207, 0.06);
-}
-
-.tip-left {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(108, 155, 207, 0.08);
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.tip-right {
+  gap: 9px;
   flex: 1;
 }
 
-.tip-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #6c9bcf;
-  margin: 0 0 4px;
+.insight-icon {
+  display: flex;
+  align-items: center;
+  color: var(--mb-accent);
+  font-size: 15px;
 }
 
-.tip-text {
-  font-size: 14px;
-  color: #606266;
+.insight-card p {
   margin: 0;
+  color: var(--mb-text-secondary);
+  font-size: 13px;
   line-height: 1.6;
 }
 
-.emergency-card {
+.insight-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: linear-gradient(135deg, #e74c3c, #c0392b);
-  border-radius: 12px;
-  padding: 20px 24px;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
-}
-
-.emergency-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(231, 76, 60, 0.3);
-}
-
-/* ===== 响应式 ===== */
-@media (max-width: 820px) {
-  .feature-cards,
-  .data-section {
-    grid-template-columns: 1fr;
-  }
-
-  .bottom-section {
-    grid-template-columns: 1fr;
-  }
-
-  .greeting {
-    font-size: 24px;
-  }
-
-  .welcome-section {
-    flex-direction: column;
-  }
-}
-
-.safety-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 24px;
-  padding: 16px 18px;
-  border: 1px solid rgba(217, 92, 92, 0.22);
-  border-radius: var(--mb-radius-lg);
-  background: linear-gradient(135deg, #fff7f7, #fffdf8);
-  box-shadow: var(--mb-shadow-sm);
+  gap: 20px;
+  min-width: 180px;
+  padding: 0;
+  border: 0;
+  color: var(--mb-primary);
+  background: transparent;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.safety-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  border-radius: 13px;
-  color: var(--mb-danger);
-  background: rgba(217, 92, 92, 0.12);
+/* Dashboard interactions */
+.secondary-row { transition: color 0.16s ease, background-color 0.16s ease, padding-left 0.16s ease; }
+.secondary-row:hover { padding-left: 4px; background: var(--mb-surface-muted); }
+.secondary-row .el-icon { transition: transform 0.16s ease; }
+.secondary-row:hover .el-icon { transform: translateX(3px); }
+.recent-note { transition: border-color 0.18s ease; }
+.recent-note:hover { border-left-color: var(--mb-primary); }
+.primary-section, .secondary-stack, .data-panel { animation: mb-dashboard-enter 0.36s ease both; }
+.secondary-stack { animation-delay: 0.06s; }
+.data-grid .data-panel:nth-child(1) { animation-delay: 0.12s; }
+.data-grid .data-panel:nth-child(2) { animation-delay: 0.18s; }
+@keyframes mb-dashboard-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 900px) {
+  .workbench-grid,
+  .data-grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
 }
 
-.safety-copy {
-  flex: 1;
-  min-width: 0;
-}
+@media (max-width: 700px) {
+  .welcome-mark {
+    display: none;
+  }
 
-.safety-copy strong {
-  display: block;
-  color: var(--mb-text);
-  font-size: 14px;
-}
-
-.safety-copy span {
-  display: block;
-  margin-top: 4px;
-  color: var(--mb-text-muted);
-  font-size: 12px;
-}
-
-.feature-card,
-.data-card {
-  border: 1px solid var(--mb-border);
-  border-radius: var(--mb-radius-lg);
-  box-shadow: var(--mb-shadow-sm);
-}
-
-.feature-card:hover {
-  box-shadow: var(--mb-shadow);
-}
-
-.bottom-section {
-  grid-template-columns: 1fr;
-}
-
-@media (max-width: 768px) {
-  .safety-banner {
+  .support-line {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 
-  .safety-banner .el-button {
-    width: 100%;
+  .support-line p {
+    flex-direction: column;
+    gap: 2px;
   }
-}</style>
+
+  .support-line button {
+    margin-left: 23px;
+  }
+
+  .primary-heading {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .primary-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-left: 34px;
+  }
+
+  .recent-note {
+    margin-left: 34px;
+  }
+
+  .chart-container {
+    height: 220px;
+  }
+
+  .insight-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+</style>

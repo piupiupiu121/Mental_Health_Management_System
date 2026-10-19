@@ -5,6 +5,7 @@ import { ArrowLeft, ChatLineRound, WarningFilled, Bell } from "@element-plus/ico
 import { ElMessage } from "element-plus";
 import { getAlertSession } from "@/api/counselor";
 import CommunicationDrawer from "@/components/communication/CommunicationDrawer.vue";
+import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
 import type { AlertSessionDetail, AlertMessage } from "@/api/counselor";
 
 const route = useRoute();
@@ -16,14 +17,15 @@ const errorMsg = ref("");
 const chatOpen = ref(false);
 
 /** 风险等级配置 */
-const riskConfig: Record<string, { label: string; tag: string }> = {
+type StatusTone = "neutral" | "info" | "primary" | "success" | "warning" | "danger";
+const riskConfig: Record<string, { label: string; tag: StatusTone }> = {
   high: { label: "高风险", tag: "danger" },
   medium: { label: "中风险", tag: "warning" },
   low: { label: "低风险", tag: "info" },
 };
 
 /** 状态配置 */
-const statusConfig: Record<string, { label: string; tag: string }> = {
+const statusConfig: Record<string, { label: string; tag: StatusTone }> = {
   pending: { label: "待处理", tag: "warning" },
   processing: { label: "处理中", tag: "primary" },
   closed: { label: "已结案", tag: "success" },
@@ -150,12 +152,12 @@ onMounted(load);
             <div class="user-code-label">来访者编号</div>
             <div class="user-code">{{ detail.userCode }}</div>
             <div class="alert-tags">
-              <el-tag :type="riskConfig[detail.riskLevel]?.tag" effect="dark" round>
+              <AppStatusBadge :tone="riskConfig[detail.riskLevel]?.tag">
                 {{ riskConfig[detail.riskLevel]?.label ?? detail.riskLevel }}
-              </el-tag>
-              <el-tag :type="statusConfig[detail.status]?.tag" effect="plain">
+              </AppStatusBadge>
+              <AppStatusBadge :tone="statusConfig[detail.status]?.tag">
                 {{ statusConfig[detail.status]?.label ?? detail.status }}
-              </el-tag>
+              </AppStatusBadge>
             </div>
           </div>
           <div class="alert-right">
@@ -204,9 +206,9 @@ onMounted(load);
           <div class="msg-content">
             <div class="msg-label">
               <span>{{ roleLabel(msg) }}</span>
-              <el-tag v-if="msg.isAlertTrigger" type="danger" size="small" effect="dark" class="trigger-badge">
+              <AppStatusBadge v-if="msg.isAlertTrigger" tone="danger" size="sm" class="trigger-badge">
                 触发预警
-              </el-tag>
+              </AppStatusBadge>
             </div>
             <div class="bubble" :class="[msg.role, { trigger: msg.isAlertTrigger }]">
               <span v-html="highlightHtml(msg.content, keywords)" />
@@ -234,8 +236,8 @@ onMounted(load);
         >
           发起在线沟通
         </el-button>
-        <el-tag v-else-if="detail.status === 'closed'" type="info" size="large" effect="plain">该案例已结案</el-tag>
-        <el-tag v-else type="warning" size="large" effect="plain">接警后可发起在线沟通</el-tag>
+        <AppStatusBadge v-else-if="detail.status === 'closed'" tone="neutral">该案例已结案</AppStatusBadge>
+        <AppStatusBadge v-else tone="warning">接警后可发起在线沟通</AppStatusBadge>
       </div>
 
       <!-- 在线沟通抽屉 -->
@@ -266,13 +268,13 @@ onMounted(load);
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #303133;
+  color: #1f2d2a;
   margin: 0;
 }
 
 .page-subtitle {
-  font-size: 13px;
-  color: #909399;
+  font-size: 14px;
+  color: #6b7973;
 }
 
 /* ===== 预警信息卡 ===== */
@@ -280,7 +282,7 @@ onMounted(load);
   background: #fff;
   border-radius: 16px;
   padding: 20px 24px;
-  border: 1px solid rgba(108, 155, 207, 0.10);
+  border: 1px solid rgba(47, 107, 98, 0.10);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
   margin-bottom: 14px;
 }
@@ -296,15 +298,15 @@ onMounted(load);
 }
 
 .user-code-label {
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7973;
   margin-bottom: 4px;
 }
 
 .user-code {
   font-size: 28px;
   font-weight: 700;
-  color: #6C9BCF;
+  color: #2f6b62;
   font-family: "Consolas", monospace;
   margin-bottom: 10px;
 }
@@ -325,17 +327,17 @@ onMounted(load);
   display: flex;
   gap: 10px;
   font-size: 14px;
-  color: #303133;
+  color: #1f2d2a;
 }
 
 .info-label {
   flex-shrink: 0;
   width: 64px;
-  color: #909399;
+  color: #6b7973;
 }
 
 .judge-basis {
-  color: #606266;
+  color: #4f5f59;
   line-height: 1.6;
 }
 
@@ -350,9 +352,9 @@ onMounted(load);
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: #606266;
-  background: rgba(108, 155, 207, 0.06);
+  font-size: 14px;
+  color: #4f5f59;
+  background: rgba(47, 107, 98, 0.06);
   padding: 10px 16px;
   border-radius: 10px;
   margin-bottom: 14px;
@@ -366,7 +368,7 @@ onMounted(load);
   background: #fff;
   border-radius: 16px;
   padding: 24px;
-  border: 1px solid rgba(108, 155, 207, 0.08);
+  border: 1px solid rgba(47, 107, 98, 0.08);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
   margin-bottom: 14px;
 }
@@ -401,8 +403,8 @@ onMounted(load);
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  color: #909399;
+  font-size: 13px;
+  color: #6b7973;
   margin-bottom: 6px;
 }
 
@@ -416,33 +418,33 @@ onMounted(load);
 
 .bubble.user {
   background: #f7f9fc;
-  color: #303133;
+  color: #1f2d2a;
   border-radius: 2px 14px 14px 14px;
-  border: 1px solid #eef1f6;
+  border: 1px solid #e7ebe6;
 }
 
 .bubble.assistant {
-  background: linear-gradient(135deg, #6C9BCF 0%, #7DCEA0 100%);
+  background: var(--mb-primary);
   color: #fff;
   border-radius: 14px 14px 2px 14px;
 }
 
 .bubble.trigger {
-  border: 2px solid #F56C6C;
-  box-shadow: 0 0 0 2px rgba(245, 108, 108, 0.12);
+  border: 2px solid #b5443e;
+  box-shadow: 0 0 0 2px rgba(181, 68, 62, 0.12);
 }
 
 .msg-time {
-  font-size: 12px;
-  color: #c0c4cc;
+  font-size: 13px;
+  color: #8a9691;
   margin-top: 4px;
 }
 
 /* ===== 风险关键词高亮 ===== */
 :deep(.risk-kw) {
-  color: #F56C6C;
+  color: #b5443e;
   font-weight: 700;
-  background: rgba(245, 108, 108, 0.14);
+  background: rgba(181, 68, 62, 0.14);
   padding: 0 2px;
   border-radius: 3px;
 }
@@ -454,35 +456,35 @@ onMounted(load);
 /* ===== 空状态 / 兜底 ===== */
 .empty-card {
   border-radius: 16px;
-  border: 1px dashed rgba(108, 155, 207, 0.25);
+  border: 1px dashed rgba(47, 107, 98, 0.25);
   text-align: center;
   padding: 36px 24px;
   margin-bottom: 14px;
 }
 
 .empty-icon {
-  color: #6C9BCF;
+  color: #2f6b62;
   margin-bottom: 12px;
 }
 
 .empty-icon.error {
-  color: #F56C6C;
+  color: #b5443e;
 }
 
 .empty-card h3 {
   font-size: 17px;
-  color: #303133;
+  color: #1f2d2a;
   margin: 0 0 8px;
 }
 
 .empty-card p {
   font-size: 14px;
-  color: #909399;
+  color: #6b7973;
   margin: 0 0 20px;
 }
 
 .fallback-content {
-  color: #606266 !important;
+  color: #4f5f59 !important;
   background: #f7f9fc;
   padding: 12px 16px;
   border-radius: 10px;
@@ -499,8 +501,8 @@ onMounted(load);
 }
 
 .action-hint {
-  font-size: 12px;
-  color: #c0c4cc;
+  font-size: 13px;
+  color: #8a9691;
 }
 
 /* ===== 响应式 ===== */

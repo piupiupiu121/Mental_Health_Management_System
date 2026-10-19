@@ -1,11 +1,26 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ hint?: string }>(), {
-  hint: "表格支持左右滑动，建议在桌面端完成批量操作。",
-});
+import AppTableShell from "./AppTableShell.vue";
+
+withDefaults(
+  defineProps<{
+    title?: string;
+    description?: string;
+    count?: number | string;
+    hint?: string;
+  }>(),
+  {
+    title: "",
+    description: "",
+    count: "",
+    hint: "",
+  },
+);
 </script>
+
 <template>
-  <div class="app-table-shell">
-    <div class="app-mobile-table-hint">{{ hint }}</div>
-    <el-card shadow="never" class="app-card app-table-card"><slot /></el-card>
-  </div>
+  <AppTableShell :title="title" :description="description" :count="count" :mobile-hint="hint">
+    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+    <slot />
+    <template v-if="$slots.footer" #footer><slot name="footer" /></template>
+  </AppTableShell>
 </template>
