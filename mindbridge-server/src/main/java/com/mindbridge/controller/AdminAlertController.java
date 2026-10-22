@@ -6,7 +6,9 @@ import com.mindbridge.service.AdminAlertService;
 import com.mindbridge.vo.AdminAlertDetailVO;
 import com.mindbridge.vo.AdminAlertStatsVO;
 import com.mindbridge.vo.AdminAlertVO;
+import com.mindbridge.vo.AlertQualityStatsVO;
 import com.mindbridge.vo.PageResult;
+import com.mindbridge.vo.ShadowEvaluationVO;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -41,6 +43,23 @@ public class AdminAlertController extends AdminBaseController {
     @GetMapping("/stats")
     public Result<AdminAlertStatsVO> stats() {
         return Result.success(adminAlertService.stats());
+    }
+
+    @GetMapping("/quality-stats")
+    public Result<AlertQualityStatsVO> qualityStats(@RequestParam(defaultValue = "30") int days) {
+        return Result.success(adminAlertService.qualityStats(days));
+    }
+
+    @GetMapping("/shadow-evaluation")
+    public Result<ShadowEvaluationVO> shadowEvaluation(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) String riskIntent,
+            @RequestParam(required = false) String modelName,
+            @RequestParam(required = false) String promptVersion,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return Result.success(adminAlertService.shadowEvaluation(
+                days, riskIntent, modelName, promptVersion, page, size));
     }
 
     @GetMapping("/{id}")

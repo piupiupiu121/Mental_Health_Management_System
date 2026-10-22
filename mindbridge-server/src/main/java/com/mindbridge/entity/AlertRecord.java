@@ -38,6 +38,27 @@ public class AlertRecord {
     /** 风险分值 0-100 */
     private Integer riskScore;
 
+    /** 问题领域标签: anxiety / depression / sleep / relationship 等 */
+    private String issueType;
+
+    /** AI 问题领域判定置信度 0-1 */
+    private Double issueConfidence;
+
+    /** 问题领域来源: ai / rule */
+    private String classificationSource;
+
+    /** 风险意图编码，例如 SUICIDAL_PLAN / SEVERE_DISTRESS */
+    private String intentCode;
+
+    /** 风险意图判定置信度 0-1 */
+    private Double intentConfidence;
+
+    /** 风险意图来源: rule / ai / rule+ai / legacy */
+    private String intentSource;
+
+    /** 当前预警对应最高风险证据的消息ID */
+    private Long peakMessageId;
+
     /** 状态: pending待处理 / processing处理中 / closed已结案 / ignored已忽略 */
     private String status;
 
@@ -52,6 +73,9 @@ public class AlertRecord {
 
     /** 接警疏导师用户ID */
     private Long assignedCounselorId;
+
+    /** 最近一次自动/手动分配时间 */
+    private LocalDateTime assignedAt;
 
     /** 接警/处理时间 */
     private LocalDateTime handledAt;

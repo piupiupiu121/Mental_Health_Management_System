@@ -22,6 +22,7 @@ import {
 } from "@/api/followup";
 import type { FollowUpCase, FollowUpRecord } from "@/api/followup";
 import CommunicationDrawer from "@/components/communication/CommunicationDrawer.vue";
+import CounselorTransferDialog from "@/components/counselor/CounselorTransferDialog.vue";
 
 const router = useRouter();
 
@@ -47,6 +48,9 @@ const returnContent = ref("");
 
 const escalateDialog = ref(false);
 const escalateForm = ref({ escalationType: "HOTLINE" as "HOSPITAL" | "HOTLINE", resource: "", reason: "" });
+const counselorTransferVisible = ref(false);
+const counselorTransferAlertId = ref<number>();
+const counselorTransferUserCode = ref("");
 
 const closeDialog = ref(false);
 const closeContent = ref("");
@@ -205,6 +209,12 @@ function openEscalate(row: FollowUpCase) {
   followUpCase.value = row;
   escalateForm.value = { escalationType: "HOTLINE", resource: "全国心理援助热线 400-161-9995", reason: "" };
   escalateDialog.value = true;
+}
+
+function openCounselorTransfer(row: FollowUpCase) {
+  counselorTransferAlertId.value = row.alertId;
+  counselorTransferUserCode.value = row.userCode;
+  counselorTransferVisible.value = true;
 }
 
 async function submitEscalate() {
@@ -367,7 +377,7 @@ onUnmounted(() => {
             <span v-else class="muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="330" fixed="right">
+        <el-table-column label="操作" width="430" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" :icon="View" @click="viewSession(row)">会话</el-button>
             <el-button link type="success" :icon="ChatDotRound" @click="openChat(row)">沟通</el-button>
@@ -375,7 +385,8 @@ onUnmounted(() => {
             <template v-if="row.status === 'processing'">
               <el-button link type="primary" :icon="EditPen" @click="openFollowUp(row)">跟进</el-button>
               <el-button v-if="row.remindDue" link type="warning" @click="openReturnVisit(row)">完成回访</el-button>
-              <el-button link type="danger" :icon="Promotion" @click="openEscalate(row)">转介</el-button>
+              <el-button link type="danger" :icon="Promotion" @click="openEscalate(row)">外部转介</el-button>
+              <el-button link type="warning" @click="openCounselorTransfer(row)">转给疏导师</el-button>
               <el-button link type="success" :icon="CircleCheck" @click="openClose(row)">结案</el-button>
             </template>
           </template>
@@ -430,6 +441,13 @@ onUnmounted(() => {
     </el-dialog>
 
     <!-- 转介升级 -->
+    <CounselorTransferDialog
+      v-model="counselorTransferVisible"
+      :alert-id="counselorTransferAlertId"
+      :user-code="counselorTransferUserCode"
+      @success="loadCases()"
+    />
+
     <el-dialog v-model="escalateDialog" title="转介升级" width="560px" destroy-on-close>
       <el-form label-position="top">
         <el-form-item label="转介类型">

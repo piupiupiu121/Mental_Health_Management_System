@@ -32,6 +32,9 @@ public class User {
     /** 邮箱 */
     private String email;
 
+    /** 路由用擅长方向，逗号分隔的标准化标签，如 anxiety,depression,sleep */
+    private String specialties;
+
     /** 角色（默认 "user"） */
     private String role;
 

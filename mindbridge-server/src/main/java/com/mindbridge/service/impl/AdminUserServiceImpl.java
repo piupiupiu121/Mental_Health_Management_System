@@ -15,6 +15,7 @@ import com.mindbridge.mapper.EmotionCheckinMapper;
 import com.mindbridge.mapper.PsychologicalAssessmentMapper;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.service.AdminUserService;
+import com.mindbridge.util.IssueTypeCatalog;
 import com.mindbridge.vo.AdminUserDetailVO;
 import com.mindbridge.vo.AdminUserVO;
 import com.mindbridge.vo.PageResult;
@@ -116,6 +117,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         detail.setPhone(user.getPhone());
         detail.setEmail(user.getEmail());
         detail.setAvatar(user.getAvatar());
+        detail.setSpecialties(parseCodes(user.getSpecialties()));
         detail.setLastLoginTime(user.getLastLoginTime());
         detail.setCreateTime(user.getCreateTime());
         detail.setAlertCount(alertRecordMapper.selectCount(new LambdaQueryWrapper<AlertRecord>()
@@ -166,6 +168,11 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setRole("counselor");
         user.setStatus(1);
         user.setAnonymousMode(false);
+        String specialties = IssueTypeCatalog.normalizeSpecialties(request.getSpecialties());
+        if (!StringUtils.hasText(specialties)) {
+            throw new IllegalArgumentException("请至少选择一个擅长方向");
+        }
+        user.setSpecialties(specialties);
         userMapper.insert(user);
         return user.getUserId();
     }
@@ -176,6 +183,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setNickname(normalize(request.getNickname()));
         user.setPhone(normalize(request.getPhone()));
         user.setEmail(normalize(request.getEmail()));
+        if ("counselor".equals(user.getRole()) && request.getSpecialties() != null) {
+            String specialties = IssueTypeCatalog.normalizeSpecialties(request.getSpecialties());
+            user.setSpecialties(specialties == null ? "" : specialties);
+        }
         userMapper.updateById(user);
     }
 
@@ -222,6 +233,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         vo.setPhone(user.getPhone());
         vo.setEmail(user.getEmail());
         vo.setAvatar(user.getAvatar());
+        vo.setSpecialties(parseCodes(user.getSpecialties()));
         vo.setLastLoginTime(user.getLastLoginTime());
         vo.setCreateTime(user.getCreateTime());
         vo.setAssignedAlertCount((long) alerts.size());
@@ -240,6 +252,17 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     private String normalize(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private List<String> parseCodes(String value) {
+        if (!StringUtils.hasText(value)) {
+            return Collections.emptyList();
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(IssueTypeCatalog::normalize)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     private double roundOne(double value) {

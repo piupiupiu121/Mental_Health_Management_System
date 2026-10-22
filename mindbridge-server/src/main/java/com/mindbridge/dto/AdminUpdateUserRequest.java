@@ -17,4 +17,7 @@ public class AdminUpdateUserRequest {
     @Email(message = "邮箱格式不正确")
     @Size(max = 100, message = "邮箱不能超过100个字符")
     private String email;
+
+    @Size(max = 255, message = "擅长方向不能超过255个字符")
+    private String specialties;
 }

@@ -12,6 +12,12 @@ public class AdminAlertDetailVO {
     private Long id;
     private String userCode;
     private String riskLevel;
+    private String issueType;
+    private Double issueConfidence;
+    private String classificationSource;
+    private String intentCode;
+    private Double intentConfidence;
+    private String intentSource;
     private String status;
     private String triggerContent;
     private String riskKeywords;

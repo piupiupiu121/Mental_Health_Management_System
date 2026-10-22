@@ -15,9 +15,11 @@ import {
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import AppBrand from "@/components/common/AppBrand.vue";
+import AppointmentCallCenter from "@/components/communication/AppointmentCallCenter.vue";
 import { getCommunicationUnreadCount } from "@/api/communication";
 import { getFeedbackUnreadCount } from "@/api/feedback";
 import { getAppointmentUnreadCount } from "@/api/appointment";
+import { getAppointmentCommunicationUnreadCount } from "@/api/appointmentCommunication";
 import { getAlertStats } from "@/api/counselor";
 import type { Client, StompSubscription } from "@stomp/stompjs";
 import { createStompClient } from "@/utils/stomp";
@@ -37,6 +39,7 @@ const displayName = computed(() => userStore.username || "疏导师");
 const counselorUnread = ref(0);
 const feedbackUnread = ref(0);
 const appointmentUnread = ref(0);
+const appointmentChatUnread = ref(0);
 const alertPending = ref(0);
 const caseBadgeCount = computed(() => counselorUnread.value + alertPending.value);
 let unreadTimer: ReturnType<typeof setInterval> | null = null;
@@ -45,15 +48,17 @@ let alertSubscription: StompSubscription | null = null;
 
 async function refreshUnread() {
   try {
-    const [commRes, feedbackRes, appointmentRes, alertStatsRes] = await Promise.all([
+    const [commRes, feedbackRes, appointmentRes, appointmentChatRes, alertStatsRes] = await Promise.all([
       getCommunicationUnreadCount(),
       getFeedbackUnreadCount(),
       getAppointmentUnreadCount(),
+      getAppointmentCommunicationUnreadCount(),
       getAlertStats(),
     ]);
     if (commRes.code === 200 && commRes.data) counselorUnread.value = commRes.data.count;
     if (feedbackRes.code === 200 && feedbackRes.data) feedbackUnread.value = feedbackRes.data.count;
     if (appointmentRes.code === 200 && appointmentRes.data) appointmentUnread.value = appointmentRes.data.count;
+    if (appointmentChatRes.code === 200 && appointmentChatRes.data) appointmentChatUnread.value = appointmentChatRes.data.count;
     if (alertStatsRes.code === 200 && alertStatsRes.data) alertPending.value = alertStatsRes.data.pending;
   } catch {
     // 拦截器已提示
@@ -234,9 +239,9 @@ onUnmounted(() => {
                     v-if="item.path === '/counselor/feedback' && feedbackUnread > 0"
                     class="menu-unread-badge"
                   >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>                  <span
-                    v-if="item.path === '/counselor/appointments' && appointmentUnread > 0"
+                    v-if="item.path === '/counselor/appointments' && appointmentUnread + appointmentChatUnread > 0"
                     class="menu-unread-badge"
-                  >{{ appointmentUnread > 99 ? '99+' : appointmentUnread }}</span>
+                  >{{ appointmentUnread + appointmentChatUnread > 99 ? '99+' : appointmentUnread + appointmentChatUnread }}</span>
                 </span>
                 <el-tag v-if="item.disabled" size="small" type="info" class="dev-tag">开发中</el-tag>
               </template>
@@ -253,6 +258,7 @@ onUnmounted(() => {
         </el-main>
       </el-container>
     </el-container>
+    <AppointmentCallCenter role="counselor" />
   </div>
 </template>
 
@@ -504,5 +510,3 @@ onUnmounted(() => {
 .layout-main { padding: 24px !important; }
 @media (max-width: 768px) { .layout-aside { width: 204px !important; } .layout-aside.aside-collapsed { width: 204px !important; } .layout-main { padding: 18px 14px 24px !important; } }
 </style>
-
-

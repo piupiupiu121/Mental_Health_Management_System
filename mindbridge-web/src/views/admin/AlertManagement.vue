@@ -17,6 +17,8 @@ import {
   ignoreAdminAlert,
 } from "@/api/admin";
 import type { AdminAlert, AdminAlertDetail, AdminAlertStats, AdminUser } from "@/api/admin";
+import { issueTypeLabel } from "@/utils/issueType";
+import { riskIntentLabel } from "@/utils/riskIntent";
 
 const loading = ref(false);
 const rows = ref<AdminAlert[]>([]);
@@ -106,6 +108,8 @@ onMounted(() => { loadCounselors(); loadData(); });
         <el-table-column prop="id" label="案例ID" width="90" />
         <el-table-column prop="userCode" label="来访者" width="110"><template #default="{ row }"><span class="user-code">{{ row.userCode }}</span></template></el-table-column>
         <el-table-column label="风险" width="90"><template #default="{ row }"><AppStatusBadge :tone="riskConfig[row.riskLevel]?.type">{{ riskConfig[row.riskLevel]?.label }}</AppStatusBadge></template></el-table-column>
+        <el-table-column label="风险意图" width="120"><template #default="{ row }">{{ riskIntentLabel(row.intentCode) }}</template></el-table-column>
+        <el-table-column label="问题领域" width="110"><template #default="{ row }">{{ issueTypeLabel(row.issueType) }}</template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="{ row }"><AppStatusBadge :tone="statusConfig[row.status]?.type">{{ statusConfig[row.status]?.label }}</AppStatusBadge></template></el-table-column>
         <el-table-column prop="triggerContent" label="触发摘要" min-width="260" show-overflow-tooltip />
         <el-table-column prop="counselorName" label="负责疏导师" width="120"><template #default="{ row }">{{ row.counselorName || "未分配" }}</template></el-table-column>
@@ -119,7 +123,8 @@ onMounted(() => { loadCounselors(); loadData(); });
       <template v-if="detail">
         <div class="detail-grid">
           <div><span>案例ID</span><strong>{{ detail.id }}</strong></div><div><span>来访者</span><strong>{{ detail.userCode }}</strong></div>
-          <div><span>风险等级</span><strong>{{ riskConfig[detail.riskLevel]?.label }}</strong></div><div><span>当前状态</span><strong>{{ statusConfig[detail.status]?.label }}</strong></div>
+          <div><span>风险等级</span><strong>{{ riskConfig[detail.riskLevel]?.label }}</strong></div><div><span>风险意图</span><strong>{{ riskIntentLabel(detail.intentCode) }}</strong></div><div><span>问题领域</span><strong>{{ issueTypeLabel(detail.issueType) }}</strong></div>
+          <div><span>当前状态</span><strong>{{ statusConfig[detail.status]?.label }}</strong></div><div><span>分类来源</span><strong>{{ detail.classificationSource === "ai" ? `AI${detail.issueConfidence != null ? ` · ${(detail.issueConfidence * 100).toFixed(0)}%` : ""}` : "规则兜底" }}</strong></div>
           <div><span>负责疏导师</span><strong>{{ detail.counselorName || "未分配" }}</strong></div><div><span>沟通消息</span><strong>{{ detail.communicationCount }} 条 / 未读 {{ detail.unreadCount }}</strong></div>
           <div><span>创建时间</span><strong>{{ formatTime(detail.createTime) }}</strong></div><div><span>处理时间</span><strong>{{ formatTime(detail.handledAt) }}</strong></div>
         </div>

@@ -16,6 +16,8 @@ import AppButton from "@/components/common/AppButton.vue";
 import AppEmptyState from "@/components/common/AppEmptyState.vue";
 import AppPageHeader from "@/components/common/AppPageHeader.vue";
 import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
+import CommunicationDrawer from "@/components/communication/CommunicationDrawer.vue";
+import { requestAppointmentCall } from "@/utils/appointmentCall";
 import {
   cancelAppointment,
   createAppointment,
@@ -51,6 +53,10 @@ const slotsLoading = ref(false);
 const notifications = ref<AppointmentNotification[]>([]);
 const notificationUnread = ref(0);
 const notificationVisible = ref(false);
+const communicationVisible = ref(false);
+const communicationAppointmentId = ref<number>();
+const communicationPeerName = ref("");
+const communicationCanSend = ref(false);
 
 const bookingForm = reactive({
   appointmentDate: "",
@@ -60,6 +66,23 @@ const bookingForm = reactive({
   contactPreference: "站内消息",
   userNote: "",
 });
+
+function openAppointmentCommunication(item: AppointmentRecord) {
+  communicationAppointmentId.value = item.id;
+  communicationPeerName.value = item.counselorName || "心理疏导师";
+  communicationCanSend.value = item.status === "confirmed";
+  communicationVisible.value = true;
+}
+
+function startAppointmentCall(item: AppointmentRecord) {
+  if (item.consultationType !== "voice" && item.consultationType !== "video") return;
+  requestAppointmentCall({
+    appointmentId: item.id,
+    mode: item.consultationType,
+    peerName: item.counselorName || "心理疏导师",
+    topic: item.topic,
+  });
+}
 
 const consultationMeta: Record<ConsultationType, { label: string; icon: typeof ChatDotRound }> = {
   text: { label: "文字沟通", icon: ChatDotRound },
@@ -559,8 +582,22 @@ onMounted(() => {
               <span v-if="item.counselorNote" class="counselor-note-text">疏导师备注：{{ item.counselorNote }}</span>
             </div>
           </div>
-          <div v-if="canCancel(item)" class="record-actions">
-            <AppButton variant="text" @click="cancelBooking(item)">取消预约</AppButton>
+          <div v-if="canCancel(item) || item.status === 'confirmed' || item.status === 'completed'" class="record-actions">
+            <AppButton
+              v-if="item.status === 'confirmed' || item.status === 'completed'"
+              variant="primary"
+              @click="openAppointmentCommunication(item)"
+            >
+              进入沟通
+            </AppButton>
+            <AppButton
+              v-if="item.status === 'confirmed' && item.consultationType !== 'text'"
+              variant="secondary"
+              @click="startAppointmentCall(item)"
+            >
+              {{ item.consultationType === "video" ? "视频通话" : "语音通话" }}
+            </AppButton>
+            <AppButton v-if="canCancel(item)" variant="text" @click="cancelBooking(item)">取消预约</AppButton>
           </div>
         </article>
       </div>
@@ -661,6 +698,13 @@ onMounted(() => {
         </div>
       </template>
     </el-dialog>
+    <CommunicationDrawer
+      v-model="communicationVisible"
+      :appointment-id="communicationAppointmentId"
+      :peer-name="communicationPeerName"
+      role="user"
+      :can-send="communicationCanSend"
+    />
   </div>
 </template>
 

@@ -27,6 +27,24 @@ public class AlertVO {
     /** 风险分值 0-100 */
     private Integer riskScore;
 
+    /** 问题领域标签 */
+    private String issueType;
+
+    /** AI 问题领域判定置信度 */
+    private Double issueConfidence;
+
+    /** 问题领域来源: ai / rule */
+    private String classificationSource;
+
+    /** 风险意图编码 */
+    private String intentCode;
+
+    /** 风险意图判定置信度 */
+    private Double intentConfidence;
+
+    /** 风险意图来源: rule / ai / rule+ai */
+    private String intentSource;
+
     /** 状态: pending / processing / closed / ignored */
     private String status;
 
@@ -41,6 +59,9 @@ public class AlertVO {
 
     /** 接警疏导师姓名（未接警为空） */
     private String counselorName;
+
+    /** 是否仍位于公共预警池 */
+    private Boolean publicPool;
 
     /** 创建时间 */
     private LocalDateTime createTime;

@@ -9,6 +9,7 @@ import com.mindbridge.mapper.ConversationSessionMapper;
 import com.mindbridge.service.DeepSeekService;
 import com.mindbridge.service.RAGService;
 import com.mindbridge.service.RiskMonitoringService;
+import com.mindbridge.service.risk.RiskDecision;
 import com.mindbridge.util.AESUtil;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.Result;
@@ -84,13 +85,30 @@ public class ChatController {
     /**
      * 风险监测失败不能影响用户正常对话，因此单独捕获异常并记录日志。
      */
-    private void monitorRisk(Long userId, Long sessionId, Long messageId, String content) {
+    private RiskDecision monitorRisk(Long userId, Long sessionId, Long messageId, String content) {
         try {
-            riskMonitoringService.evaluateAndRecord(userId, sessionId, messageId, content);
+            return riskMonitoringService.evaluateAndRecord(userId, sessionId, messageId, content);
         } catch (Exception e) {
             log.error("[风险监测] 处理失败: sessionId={}, messageId={}, error={}",
                     sessionId, messageId, e.getMessage(), e);
+            return null;
         }
+    }
+
+    /**
+     * 高风险意图不仅需要生成预警，也需要约束本轮 AI 回复的危机响应方式。
+     */
+    private String appendRiskGuardrail(String systemPrompt, RiskDecision decision) {
+        if (decision == null || !decision.alertRequired() || !"high".equals(decision.riskLevel())) {
+            return systemPrompt;
+        }
+        return systemPrompt + """
+
+                【危机响应强制要求】
+                当前用户可能存在高风险意图，请优先确认用户此刻是否安全，表达关心但不要做诊断。
+                如果存在紧急危险，明确建议用户立即联系身边可信任的人、拨打当地急救电话或前往就近医院急诊，
+                并提供心理援助热线。不要提供具体自伤或伤人方法，不要承诺平台会立即救援，不要用说教或审问式语气。
+                """;
     }
 
     // ========== API 接口 ==========
@@ -198,12 +216,13 @@ public class ChatController {
             userMsg.setContent(AESUtil.encrypt(content));
             userMsg.setCreateTime(LocalDateTime.now());
             messageMapper.insert(userMsg);
-            monitorRisk(userId, sessionId, userMsg.getId(), content);
+            RiskDecision riskDecision = monitorRisk(userId, sessionId, userMsg.getId(), content);
 
             // 获取系统提示词
-            log.info("[Chat] 用户消息: \"{}\"", content.length() > 50 ? content.substring(0, 50) + "..." : content);
+            log.info("[Chat] 已接收用户消息: length={}", content.length());
             String systemPrompt = deepSeekService.getSystemPromptByStyle(styleKey);
-            log.info("[Chat] 原始 System Prompt 长度: {} 字符", systemPrompt.length());
+            systemPrompt = appendRiskGuardrail(systemPrompt, riskDecision);
+            log.info("[Chat] 基础 System Prompt 长度: {} 字符", systemPrompt.length());
 
             // RAG 检索增强
             try {
@@ -231,10 +250,6 @@ public class ChatController {
             } catch (Exception e) {
                 log.error("[Chat] RAG 检索异常: {} - {}", e.getClass().getSimpleName(), e.getMessage());
             }
-
-            // 打印最终 System Prompt 前 500 字符
-            String preview = systemPrompt.length() > 500 ? systemPrompt.substring(0, 500) : systemPrompt;
-            log.info("[Chat] 最终 System Prompt (前500字符): {}", preview);
 
             // 构建对话历史
             List<Map<String, String>> history = new ArrayList<>();
@@ -328,7 +343,7 @@ public class ChatController {
         userMsg.setContent(AESUtil.encrypt(finalContent));
         userMsg.setCreateTime(LocalDateTime.now());
         messageMapper.insert(userMsg);
-        monitorRisk(finalUserId, finalSessionId, userMsg.getId(), finalContent);
+        RiskDecision riskDecision = monitorRisk(finalUserId, finalSessionId, userMsg.getId(), finalContent);
 
         // 更新会话标题
         if (session.getSessionTitle() == null || session.getSessionTitle().equals("新的疏导对话")) {
@@ -338,7 +353,8 @@ public class ChatController {
         }
 
         // 构建 RAG 增强的 System Prompt
-        String systemPrompt = deepSeekService.getSystemPromptByStyle(finalStyleKey);
+        String systemPrompt = appendRiskGuardrail(
+                deepSeekService.getSystemPromptByStyle(finalStyleKey), riskDecision);
         try {
             List<String> knowledge = ragService.retrieve(finalContent, 3);
             if (knowledge != null && !knowledge.isEmpty()) {

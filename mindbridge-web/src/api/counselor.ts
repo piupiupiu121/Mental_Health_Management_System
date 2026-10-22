@@ -9,11 +9,18 @@ export interface AlertItem {
   sourceLabel: string;
   riskLevel: "high" | "medium" | "low";
   riskScore?: number;
+  issueType?: string;
+  issueConfidence?: number;
+  classificationSource?: string;
+  intentCode?: string;
+  intentConfidence?: number;
+  intentSource?: string;
   status: "pending" | "processing" | "closed" | "ignored";
   triggerContent: string;
   riskKeywords: string;
   judgeBasis: string;
   counselorName?: string;
+  publicPool?: boolean;
   createTime: string;
   handledAt?: string;
 }
@@ -86,6 +93,12 @@ export interface AlertSessionDetail {
   sourceLabel: string;
   riskLevel: "high" | "medium" | "low";
   riskScore?: number;
+  issueType?: string;
+  issueConfidence?: number;
+  classificationSource?: string;
+  intentCode?: string;
+  intentConfidence?: number;
+  intentSource?: string;
   status: "pending" | "processing" | "closed" | "ignored";
   triggerContent: string;
   riskKeywords: string;
@@ -94,6 +107,8 @@ export interface AlertSessionDetail {
   createTime: string;
   qualityFeedbackType?: string | null;
   qualityFeedbackReason?: string | null;
+  qualityCorrectedIntent?: string | null;
+  qualityCorrectedRiskLevel?: string | null;
   emotionContext?: AlertEmotionContext | null;
   sessionId?: number;
   sessionTitle?: string;
@@ -103,7 +118,32 @@ export interface AlertSessionDetail {
 
 export interface AlertQualityFeedbackPayload {
   feedbackType: "false_positive" | "confirmed";
+  correctedIntent?: string;
+  correctedRiskLevel?: "high" | "medium" | "low" | "none";
   reason?: string;
+}
+
+export interface CounselorTransferTarget {
+  id: number;
+  username: string;
+  nickname: string;
+  specialties: string[];
+  activeAlertCount: number;
+}
+
+export function getCounselorTransferTargets(): Promise<ApiResponse<CounselorTransferTarget[]>> {
+  return request.get("/api/alert/transfer-targets").then((res) => res.data);
+}
+
+export function transferAlertToCounselor(
+  alertId: number,
+  targetCounselorId: number,
+  reason: string,
+): Promise<ApiResponse<void>> {
+  return request.post(`/api/alert/${alertId}/transfer`, {
+    targetCounselorId,
+    reason,
+  }).then((res) => res.data);
 }
 
 /** 提交预警质量反馈 */

@@ -3,6 +3,7 @@ package com.mindbridge.vo;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** 管理端账号详情。 */
 @Data
@@ -16,6 +17,7 @@ public class AdminUserDetailVO {
     private String phone;
     private String email;
     private String avatar;
+    private List<String> specialties;
     private LocalDateTime lastLoginTime;
     private LocalDateTime createTime;
     private Long alertCount;

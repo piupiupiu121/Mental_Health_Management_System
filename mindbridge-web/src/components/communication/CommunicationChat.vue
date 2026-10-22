@@ -5,19 +5,29 @@ import { Promotion, ChatLineRound } from "@element-plus/icons-vue";
 import type { Client, StompSubscription, IFrame } from "@stomp/stompjs";
 import { createStompClient } from "@/utils/stomp";
 import { getCommunicationMessages, markCommunicationRead } from "@/api/communication";
-import type { CommunicationMessage } from "@/api/communication";
+import { getAppointmentCommunicationMessages, markAppointmentCommunicationRead } from "@/api/appointmentCommunication";
 
 const props = withDefaults(
   defineProps<{
-    alertId: number;
+    alertId?: number;
+    appointmentId?: number;
     peerName: string;
     role: "counselor" | "user";
     canSend?: boolean;
   }>(),
-  { canSend: true }
+  { alertId: undefined, appointmentId: undefined, canSend: true }
 );
 
-const messages = ref<CommunicationMessage[]>([]);
+interface ChatMessage {
+  id: number;
+  senderType: "user" | "counselor" | "system";
+  content: string;
+  mine?: boolean;
+  isRead: number;
+  createTime: string;
+}
+
+const messages = ref<ChatMessage[]>([]);
 const msgIds = ref<Set<number>>(new Set());
 const loading = ref(false);
 const connected = ref(false);
@@ -29,10 +39,16 @@ let client: Client | null = null;
 let subscription: StompSubscription | null = null;
 
 function destination() {
-  return `/user/queue/comm/${props.alertId}`;
+  return props.appointmentId
+    ? `/user/queue/appointment-comm/${props.appointmentId}`
+    : `/user/queue/comm/${props.alertId}`;
 }
 
-function isMine(msg: CommunicationMessage): boolean {
+function conversationId(): number | undefined {
+  return props.appointmentId ?? props.alertId;
+}
+
+function isMine(msg: ChatMessage): boolean {
   return msg.senderType !== "system" && msg.senderType === props.role;
 }
 
@@ -49,7 +65,7 @@ function scrollToBottom() {
   });
 }
 
-function appendMessage(msg: CommunicationMessage) {
+function appendMessage(msg: ChatMessage) {
   if (msgIds.value.has(msg.id)) return;
   msgIds.value.add(msg.id);
   messages.value.push(msg);
@@ -57,14 +73,18 @@ function appendMessage(msg: CommunicationMessage) {
 }
 
 async function loadMessages() {
+  const id = conversationId();
+  if (!id) return;
   loading.value = true;
   try {
-    const res = await getCommunicationMessages(props.alertId);
+    const res = props.appointmentId
+      ? await getAppointmentCommunicationMessages(props.appointmentId)
+      : await getCommunicationMessages(props.alertId!);
     if (res.code === 200 && res.data) {
       messages.value = res.data.messages || [];
       msgIds.value = new Set(messages.value.map((m) => m.id));
       scrollToBottom();
-      markCommunicationRead(props.alertId).catch(() => {});
+      markCurrentRead();
     }
   } catch {
     // 拦截器已提示
@@ -73,12 +93,20 @@ async function loadMessages() {
   }
 }
 
+function markCurrentRead() {
+  if (props.appointmentId) {
+    markAppointmentCommunicationRead(props.appointmentId).catch(() => {});
+  } else if (props.alertId) {
+    markCommunicationRead(props.alertId).catch(() => {});
+  }
+}
+
 function onFrame(frame: IFrame) {
   try {
-    const msg = JSON.parse(frame.body) as CommunicationMessage;
+    const msg = JSON.parse(frame.body) as ChatMessage;
     appendMessage(msg);
     if (!isMine(msg)) {
-      markCommunicationRead(props.alertId).catch(() => {});
+      markCurrentRead();
     }
   } catch {
     // 忽略无法解析的帧
@@ -136,7 +164,9 @@ async function sendMessage() {
   sending.value = true;
   try {
     client.publish({
-      destination: `/app/comm/${props.alertId}/send`,
+      destination: props.appointmentId
+        ? `/app/appointment-comm/${props.appointmentId}/send`
+        : `/app/comm/${props.alertId}/send`,
       body: JSON.stringify({ content }),
     });
     input.value = "";
@@ -155,7 +185,7 @@ function onInputKeydown(e: KeyboardEvent) {
 }
 
 watch(
-  () => props.alertId,
+  () => [props.alertId, props.appointmentId],
   () => {
     messages.value = [];
     msgIds.value = new Set();

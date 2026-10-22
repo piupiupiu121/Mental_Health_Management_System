@@ -14,6 +14,8 @@ import AppButton from "@/components/common/AppButton.vue";
 import AppEmptyState from "@/components/common/AppEmptyState.vue";
 import AppPageHeader from "@/components/common/AppPageHeader.vue";
 import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
+import CommunicationDrawer from "@/components/communication/CommunicationDrawer.vue";
+import { requestAppointmentCall } from "@/utils/appointmentCall";
 import {
   cancelAppointmentByCounselor,
   completeAppointment,
@@ -52,6 +54,10 @@ const statusFilter = ref<AppointmentFilter>("pending");
 const notifications = ref<AppointmentNotification[]>([]);
 const notificationUnread = ref(0);
 const notificationVisible = ref(false);
+const communicationVisible = ref(false);
+const communicationAppointmentId = ref<number>();
+const communicationPeerName = ref("");
+const communicationCanSend = ref(false);
 
 const settingsVisible = ref(false);
 const settingsLoading = ref(false);
@@ -296,6 +302,23 @@ async function completeItem(item: AppointmentRecord) {
   }
 }
 
+function openAppointmentCommunication(item: AppointmentRecord) {
+  communicationAppointmentId.value = item.id;
+  communicationPeerName.value = item.userName || "来访者";
+  communicationCanSend.value = item.status === "confirmed";
+  communicationVisible.value = true;
+}
+
+function startAppointmentCall(item: AppointmentRecord) {
+  if (item.consultationType !== "voice" && item.consultationType !== "video") return;
+  requestAppointmentCall({
+    appointmentId: item.id,
+    mode: item.consultationType,
+    peerName: item.userName || "来访者",
+    topic: item.topic,
+  });
+}
+
 async function cancelItem(item: AppointmentRecord) {
   try {
     const result = await ElMessageBox.prompt(
@@ -471,7 +494,7 @@ onMounted(() => {
               </div>
             </dl>
 
-            <div v-if="item.status === 'pending' || item.status === 'confirmed'" class="appointment-actions">
+            <div v-if="item.status === 'pending' || item.status === 'confirmed' || item.status === 'completed'" class="appointment-actions">
               <AppButton v-if="item.status === 'pending'" variant="primary" @click="confirmItem(item)">
                 <template #prefix><el-icon><CircleCheck /></el-icon></template>
                 确认预约
@@ -480,7 +503,21 @@ onMounted(() => {
                 <template #prefix><el-icon><CircleCheck /></el-icon></template>
                 标记完成
               </AppButton>
-              <AppButton variant="text" @click="cancelItem(item)">
+              <AppButton
+                v-if="item.status === 'confirmed' || item.status === 'completed'"
+                variant="secondary"
+                @click="openAppointmentCommunication(item)"
+              >
+                进入沟通
+              </AppButton>
+              <AppButton
+                v-if="item.status === 'confirmed' && item.consultationType !== 'text'"
+                variant="primary"
+                @click="startAppointmentCall(item)"
+              >
+                {{ item.consultationType === "video" ? "视频通话" : "语音通话" }}
+              </AppButton>
+              <AppButton v-if="item.status === 'pending' || item.status === 'confirmed'" variant="text" @click="cancelItem(item)">
                 <template #prefix><el-icon><CloseBold /></el-icon></template>
                 取消预约
               </AppButton>
@@ -594,6 +631,13 @@ onMounted(() => {
         </div>
       </template>
     </el-dialog>
+    <CommunicationDrawer
+      v-model="communicationVisible"
+      :appointment-id="communicationAppointmentId"
+      :peer-name="communicationPeerName"
+      role="counselor"
+      :can-send="communicationCanSend"
+    />
   </div>
 </template>
 

@@ -1,11 +1,13 @@
 package com.mindbridge.controller;
 
 import com.mindbridge.dto.AlertQualityFeedbackRequest;
+import com.mindbridge.dto.CounselorTransferRequest;
 import com.mindbridge.service.AlertService;
 import com.mindbridge.util.JwtUtil;
 import com.mindbridge.vo.AlertSessionVO;
 import com.mindbridge.vo.AlertStatsVO;
 import com.mindbridge.vo.AlertVO;
+import com.mindbridge.vo.CounselorTransferTargetVO;
 import com.mindbridge.vo.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -58,8 +60,9 @@ public class AlertController {
     public Result<List<AlertVO>> list(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String riskLevel,
-            @RequestParam(required = false) String keyword) {
-        return Result.success(alertService.listAlerts(status, riskLevel, keyword));
+            @RequestParam(required = false) String keyword,
+            HttpServletRequest request) {
+        return Result.success(alertService.listAlerts(counselorScope(request), status, riskLevel, keyword));
     }
 
     /**
@@ -67,8 +70,8 @@ public class AlertController {
      * 预警工作台统计卡片
      */
     @GetMapping("/stats")
-    public Result<AlertStatsVO> stats() {
-        return Result.success(alertService.getStats());
+    public Result<AlertStatsVO> stats(HttpServletRequest request) {
+        return Result.success(alertService.getStats(counselorScope(request)));
     }
 
     /**
@@ -102,5 +105,25 @@ public class AlertController {
     public Result<AlertVO> claim(@PathVariable Long id, HttpServletRequest request) {
         Long counselorId = getCurrentUserId(request);
         return Result.success(alertService.claimAlert(id, counselorId));
+    }
+
+    /** 可转介的目标疏导师列表。 */
+    @GetMapping("/transfer-targets")
+    public Result<List<CounselorTransferTargetVO>> transferTargets(HttpServletRequest request) {
+        return Result.success(alertService.listTransferTargets(getCurrentUserId(request)));
+    }
+
+    /** 将处理中的案例转介给其他疏导师。 */
+    @PostMapping("/{id}/transfer")
+    public Result<Void> transfer(@PathVariable Long id,
+                                 @Valid @RequestBody CounselorTransferRequest body,
+                                 HttpServletRequest request) {
+        alertService.transferAlert(id, getCurrentUserId(request), body);
+        return Result.success();
+    }
+
+    private Long counselorScope(HttpServletRequest request) {
+        String role = getCurrentUserRole(request);
+        return "counselor".equalsIgnoreCase(role) ? getCurrentUserId(request) : null;
     }
 }

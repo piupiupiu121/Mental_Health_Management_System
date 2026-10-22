@@ -5,6 +5,7 @@ import com.mindbridge.entity.AlertRecord;
 import com.mindbridge.entity.User;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.service.CounselorAlertPushService;
+import com.mindbridge.util.SensitiveDataMasker;
 import com.mindbridge.vo.CounselorAlertPushVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/** 通过 STOMP 用户私有队列推送预警给所有启用中的疏导师。 */
+/** 通过 STOMP 用户私有队列推送预警。 */
 @Slf4j
 @Service
 public class CounselorAlertPushServiceImpl implements CounselorAlertPushService {
@@ -26,14 +27,29 @@ public class CounselorAlertPushServiceImpl implements CounselorAlertPushService 
     @Autowired
     private UserMapper userMapper;
 
+    @Autowired
+    private SensitiveDataMasker sensitiveDataMasker;
+
     @Override
-    public void push(AlertRecord alert) {
+    public void pushToCounselor(Long counselorId, AlertRecord alert) {
+        if (counselorId == null || alert == null) {
+            return;
+        }
+        pushToCounselors(List.of(counselorId), alert);
+    }
+
+    @Override
+    public void pushToPublicPool(AlertRecord alert) {
         if (alert == null) {
             return;
         }
         List<User> counselors = userMapper.selectList(new LambdaQueryWrapper<User>()
                 .eq(User::getRole, "counselor")
                 .eq(User::getStatus, 1));
+        pushToCounselors(counselors.stream().map(User::getUserId).toList(), alert);
+    }
+
+    private void pushToCounselors(List<Long> counselorIds, AlertRecord alert) {
         CounselorAlertPushVO payload = new CounselorAlertPushVO();
         payload.setAlertId(alert.getId());
         payload.setUserCode("U" + String.format("%06d", alert.getUserId()));
@@ -41,15 +57,18 @@ public class CounselorAlertPushServiceImpl implements CounselorAlertPushService 
         payload.setSourceLabel(sourceLabel(alert.getSourceType()));
         payload.setRiskLevel(alert.getRiskLevel());
         payload.setRiskScore(alert.getRiskScore());
-        payload.setTriggerContent(alert.getTriggerContent());
+        payload.setIssueType(alert.getIssueType());
+        payload.setIntentCode(alert.getIntentCode());
+        payload.setIntentSource(alert.getIntentSource());
+        payload.setTriggerContent(sensitiveDataMasker.maskNullable(alert.getTriggerContent()));
         payload.setCreateTime(alert.getCreateTime());
-        for (User counselor : counselors) {
+        for (Long counselorId : counselorIds) {
             try {
                 messagingTemplate.convertAndSendToUser(
-                        String.valueOf(counselor.getUserId()), DESTINATION, payload);
+                        String.valueOf(counselorId), DESTINATION, payload);
             } catch (Exception e) {
                 log.warn("[预警推送] 推送给疏导师失败: counselorId={}, alertId={}, error={}",
-                        counselor.getUserId(), alert.getId(), e.getMessage());
+                        counselorId, alert.getId(), e.getMessage());
             }
         }
     }

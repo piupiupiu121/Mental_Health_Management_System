@@ -10,10 +10,11 @@ import com.mindbridge.mapper.EmotionCheckinMapper;
 import com.mindbridge.mapper.EmotionRiskEvaluationMapper;
 import com.mindbridge.mapper.SystemConfigMapper;
 import com.mindbridge.mapper.UserMapper;
-import com.mindbridge.service.CounselorAlertPushService;
+import com.mindbridge.service.AlertService;
 import com.mindbridge.service.EmotionRiskAssessmentService;
 import com.mindbridge.service.RiskWordAnalyzer;
 import com.mindbridge.util.SensitiveDataMasker;
+import com.mindbridge.util.IssueTypeCatalog;
 import com.mindbridge.vo.EmotionRiskAssessmentVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,7 +77,7 @@ public class EmotionRiskAssessmentServiceImpl implements EmotionRiskAssessmentSe
     private SystemConfigMapper systemConfigMapper;
 
     @Autowired
-    private CounselorAlertPushService alertPushService;
+    private AlertService alertService;
 
     @Override
     @Transactional
@@ -239,20 +240,25 @@ public class EmotionRiskAssessmentServiceImpl implements EmotionRiskAssessmentSe
         String triggerContent = buildTriggerContent(checkin);
         String judgeBasis = String.join("；", reasons);
         String keywordText = joinKeywords(keywords);
+        String issueType = IssueTypeCatalog.infer(triggerContent + " " + keywordText);
 
         if (active != null) {
             boolean escalated = riskWeight(level) > riskWeight(active.getRiskLevel());
+            boolean issueTypeChanged = !Objects.equals(active.getIssueType(), issueType);
             if (riskWeight(level) >= riskWeight(active.getRiskLevel())) {
                 active.setSourceId(checkin.getId());
                 active.setRiskLevel(level);
                 active.setRiskScore(Math.max(score, active.getRiskScore() == null ? 0 : active.getRiskScore()));
+                active.setIssueType(issueType);
+                active.setIssueConfidence(null);
+                active.setClassificationSource("rule");
                 active.setTriggerContent(sensitiveDataMasker.maskNullable(triggerContent));
                 active.setRiskKeywords(keywordText);
                 active.setJudgeBasis(sensitiveDataMasker.maskNullable(judgeBasis));
                 active.setUpdateTime(now);
                 alertRecordMapper.updateById(active);
-                if (escalated) {
-                    alertPushService.push(active);
+                if (escalated || issueTypeChanged) {
+                    alertService.dispatchAlert(active);
                 }
             }
             return active;
@@ -273,6 +279,9 @@ public class EmotionRiskAssessmentServiceImpl implements EmotionRiskAssessmentSe
         alert.setSourceId(checkin.getId());
         alert.setRiskLevel(level);
         alert.setRiskScore(score);
+        alert.setIssueType(issueType);
+        alert.setIssueConfidence(null);
+        alert.setClassificationSource("rule");
         alert.setStatus("pending");
         alert.setTriggerContent(sensitiveDataMasker.maskNullable(triggerContent));
         alert.setRiskKeywords(keywordText);
@@ -280,7 +289,7 @@ public class EmotionRiskAssessmentServiceImpl implements EmotionRiskAssessmentSe
         alert.setCreateTime(now);
         alert.setUpdateTime(now);
         alertRecordMapper.insert(alert);
-        alertPushService.push(alert);
+        alertService.dispatchAlert(alert);
         return alert;
     }
 

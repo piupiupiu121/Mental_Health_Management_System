@@ -18,6 +18,8 @@ public class AlertQualityFeedback {
     private Long alertId;
     private Long counselorId;
     private String feedbackType;
+    private String correctedIntent;
+    private String correctedRiskLevel;
     private String reason;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

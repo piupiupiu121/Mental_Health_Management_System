@@ -7,6 +7,9 @@ export interface CounselorAlertPush {
   sourceLabel: string;
   riskLevel: "high" | "medium" | "low";
   riskScore?: number;
+  issueType?: string;
+  intentCode?: string;
+  intentSource?: string;
   triggerContent: string;
   createTime: string;
 }

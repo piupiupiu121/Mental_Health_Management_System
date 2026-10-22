@@ -3,7 +3,9 @@ package com.mindbridge.service;
 import com.mindbridge.vo.AdminAlertDetailVO;
 import com.mindbridge.vo.AdminAlertStatsVO;
 import com.mindbridge.vo.AdminAlertVO;
+import com.mindbridge.vo.AlertQualityStatsVO;
 import com.mindbridge.vo.PageResult;
+import com.mindbridge.vo.ShadowEvaluationVO;
 
 import java.time.LocalDate;
 
@@ -14,6 +16,11 @@ public interface AdminAlertService {
                                   LocalDate startDate, LocalDate endDate, int page, int size);
 
     AdminAlertStatsVO stats();
+
+    AlertQualityStatsVO qualityStats(int days);
+
+    ShadowEvaluationVO shadowEvaluation(int days, String riskIntent, String modelName,
+                                        String promptVersion, int page, int size);
 
     AdminAlertDetailVO detail(Long alertId);
 

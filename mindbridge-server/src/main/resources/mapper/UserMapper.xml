@@ -4,19 +4,52 @@
 
     <!--  Base Result Map  -->
     <resultMap id="BaseResultMap" type="com.mindbridge.entity.User">
-        <id column="user_id" property="userId"/>
+        <id column="id" property="userId"/>
         <result column="username" property="username"/>
         <result column="password" property="password"/>
         <result column="phone" property="phone"/>
         <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
         <result column="role" property="role"/>
+        <result column="nickname" property="nickname"/>
+        <result column="status" property="status"/>
+        <result column="specialties" property="specialties"/>
+        <result column="last_login_time" property="lastLoginTime"/>
+        <result column="anonymous_mode" property="anonymousMode"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
 
     <!--  Base Columns -->
     <sql id="BaseColumns">
-        user_id, username, password, phone, email, role, create_time, update_time
+        id, username, password, phone, email, avatar, role, nickname, status,
+        specialties, last_login_time, anonymous_mode, create_time, update_time
     </sql>
+
+    <select id="selectBestMatchedCounselorId" resultType="java.lang.Long">
+        SELECT u.id
+        FROM `user` u
+        LEFT JOIN alert_record a
+               ON a.assigned_counselor_id = u.id
+              AND a.status IN ('pending', 'processing')
+        LEFT JOIN counselor_schedule cs
+               ON cs.counselor_id = u.id
+              AND cs.enabled = 1
+              AND cs.weekday = #{weekday}
+              AND #{currentTime} &gt;= cs.start_time
+              AND #{currentTime} &lt; cs.end_time
+        WHERE u.role = 'counselor'
+          AND u.status = 1
+          AND u.specialties IS NOT NULL
+          AND u.specialties &lt;&gt; ''
+          AND FIND_IN_SET(#{issueType}, REPLACE(u.specialties, ' ', '')) &gt; 0
+        GROUP BY u.id
+        ORDER BY MAX(CASE WHEN cs.id IS NOT NULL THEN 1 ELSE 0 END) DESC,
+                 COUNT(DISTINCT a.id) ASC,
+                 CASE WHEN u.last_login_time IS NULL THEN 1 ELSE 0 END,
+                 u.last_login_time DESC,
+                 u.id ASC
+        LIMIT 1
+    </select>
 
 </mapper>

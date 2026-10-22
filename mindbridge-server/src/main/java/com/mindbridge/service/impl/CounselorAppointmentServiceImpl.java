@@ -16,6 +16,7 @@ import com.mindbridge.mapper.CounselorAppointmentMapper;
 import com.mindbridge.mapper.CounselorProfileMapper;
 import com.mindbridge.mapper.CounselorScheduleMapper;
 import com.mindbridge.mapper.UserMapper;
+import com.mindbridge.service.AppointmentCommunicationService;
 import com.mindbridge.service.CounselorAppointmentService;
 import com.mindbridge.vo.AppointmentNotificationVO;
 import com.mindbridge.vo.AppointmentVO;
@@ -23,6 +24,7 @@ import com.mindbridge.vo.AvailableSlotVO;
 import com.mindbridge.vo.CounselorProfileVO;
 import com.mindbridge.vo.CounselorScheduleVO;
 import com.mindbridge.vo.CounselorSummaryVO;
+import com.mindbridge.util.IssueTypeCatalog;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +73,9 @@ public class CounselorAppointmentServiceImpl implements CounselorAppointmentServ
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private AppointmentCommunicationService appointmentCommunicationService;
 
     @Override
     public List<CounselorSummaryVO> listCounselors() {
@@ -291,7 +296,8 @@ public class CounselorAppointmentServiceImpl implements CounselorAppointmentServ
         notify(appointment.getUserId(), appointment.getId(), "appointment_confirmed", "预约已确认",
                 "你的预约已确认：" + appointment.getAppointmentDate() + " "
                         + appointment.getStartTime().format(TIME_FORMATTER) + " - "
-                        + appointment.getEndTime().format(TIME_FORMATTER) + "。");
+                        + appointment.getEndTime().format(TIME_FORMATTER) + "，可在预约记录中进入沟通。");
+        appointmentCommunicationService.openConversation(appointment.getId());
     }
 
     @Override
@@ -364,6 +370,9 @@ public class CounselorAppointmentServiceImpl implements CounselorAppointmentServ
         } else {
             profileMapper.updateById(profile);
         }
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getUserId, counselorId)
+                .set(User::getSpecialties, IssueTypeCatalog.normalizeSpecialties(profile.getSpecialties())));
     }
 
     @Override

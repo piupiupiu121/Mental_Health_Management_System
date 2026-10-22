@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { ChatLineRound, Document, Refresh, User } from "@element-plus/icons-vue";
 import AppButton from "@/components/common/AppButton.vue";
 import AppEmptyState from "@/components/common/AppEmptyState.vue";
 import AppStatusBadge from "@/components/common/AppStatusBadge.vue";
+import CounselorTransferDialog from "@/components/counselor/CounselorTransferDialog.vue";
 import { claimAlert, getAlertList, getAlertSession, submitAlertQualityFeedback } from "@/api/counselor";
 import type { AlertItem, AlertSessionDetail } from "@/api/counselor";
 import { addFollowUp, closeCase, completeReturnVisit, getFollowUpRecords, getMyCases } from "@/api/followup";
 import { counselorAlertRevision } from "@/utils/alertRealtime";
+import { RISK_INTENT_OPTIONS, riskIntentLabel, riskIntentTone } from "@/utils/riskIntent";
 import type { FollowUpCase, FollowUpRecord } from "@/api/followup";
 
 type QueueStatus = "all" | "pending" | "processing" | "closed" | "ignored";
@@ -45,6 +47,15 @@ const keyword = ref("");
 const followUpText = ref("");
 const remindAt = ref("");
 const followUpAction = ref<FollowUpAction>("FOLLOW_UP");
+const transferVisible = ref(false);
+const transferAlertId = ref<number>();
+const transferUserCode = ref("");
+const feedbackVisible = ref(false);
+const feedbackSubmitting = ref(false);
+const feedbackType = ref<"false_positive" | "confirmed">("false_positive");
+const correctedIntent = ref("");
+const correctedRiskLevel = ref<"high" | "medium" | "low" | "none" | "">("");
+const feedbackReason = ref("");
 
 const riskConfig: Record<string, { label: string; tone: StatusTone }> = {
   high: { label: "高风险", tone: "danger" },
@@ -268,6 +279,21 @@ async function claimSelected() {
   }
 }
 
+function openTransfer() {
+  if (detail.value?.status !== "processing") return;
+  transferAlertId.value = detail.value.alertId;
+  transferUserCode.value = detail.value.userCode;
+  transferVisible.value = true;
+}
+
+async function handleTransferSuccess() {
+  transferVisible.value = false;
+  selectedId.value = null;
+  detail.value = null;
+  followUpRecords.value = [];
+  await loadQueue();
+}
+
 async function submitFollowUp() {
   if (!detail.value || !canAddFollowUp.value) return;
   if (!followUpText.value.trim()) {
@@ -296,28 +322,34 @@ async function submitFollowUp() {
   }
 }
 
-async function markFalsePositive() {
+function openQualityFeedback() {
+  if (!selectedId.value || !detail.value) return;
+  feedbackType.value = detail.value.qualityFeedbackType === "confirmed" ? "confirmed" : "false_positive";
+  correctedIntent.value = detail.value.qualityCorrectedIntent || detail.value.intentCode || "";
+  correctedRiskLevel.value = (detail.value.qualityCorrectedRiskLevel || "") as typeof correctedRiskLevel.value;
+  feedbackReason.value = detail.value.qualityFeedbackReason || "";
+  feedbackVisible.value = true;
+}
+
+async function submitQualityFeedback() {
   if (!selectedId.value) return;
+  if (feedbackType.value === "false_positive" && !feedbackReason.value.trim()) {
+    ElMessage.warning("标记误报时请填写反馈说明");
+    return;
+  }
+  feedbackSubmitting.value = true;
   try {
-    const result = await ElMessageBox.prompt(
-      "请说明为什么判断为误报，反馈会用于后续规则优化。",
-      "标记误报",
-      {
-        confirmButtonText: "提交反馈",
-        cancelButtonText: "取消",
-        inputPlaceholder: "例如：情绪波动与近期考试有关，未发现明显风险",
-        inputValidator: (value) => Boolean(value?.trim()) || "请填写误报原因",
-        type: "warning",
-      },
-    );
     await submitAlertQualityFeedback(selectedId.value, {
-      feedbackType: "false_positive",
-      reason: result.value,
+      feedbackType: feedbackType.value,
+      correctedIntent: correctedIntent.value || undefined,
+      correctedRiskLevel: correctedRiskLevel.value || undefined,
+      reason: feedbackReason.value.trim() || undefined,
     });
-    ElMessage.success("误报反馈已提交");
+    ElMessage.success("质量反馈已提交");
+    feedbackVisible.value = false;
     await loadDetail();
-  } catch {
-    // 用户取消或请求错误已由统一拦截器处理
+  } finally {
+    feedbackSubmitting.value = false;
   }
 }
 function openSession() {
@@ -407,6 +439,7 @@ onUnmounted(() => {
             <span class="queue-meta">
               <span>{{ item.sourceLabel }}</span>
               <span>{{ riskConfig[item.riskLevel]?.label }}</span>
+              <span>{{ riskIntentLabel(item.intentCode) }}</span>
               <span>{{ statusConfig[item.status]?.label }}</span>
               <span v-if="followUpCases[item.id]?.lastActionType">{{ followUpCases[item.id]?.lastActionType }}</span>
             </span>
@@ -421,6 +454,7 @@ onUnmounted(() => {
             <div class="case-title-row">
               <span class="case-code">{{ selectedAlert?.userCode || detail?.userCode || "—" }}</span>
               <AppStatusBadge v-if="selectedAlert" :tone="riskConfig[selectedAlert.riskLevel]?.tone">{{ riskConfig[selectedAlert.riskLevel]?.label }}</AppStatusBadge>
+              <AppStatusBadge v-if="selectedAlert" :tone="riskIntentTone(selectedAlert.intentCode)">{{ riskIntentLabel(selectedAlert.intentCode) }}</AppStatusBadge>
               <AppStatusBadge v-if="selectedAlert" :tone="statusConfig[selectedAlert.status]?.tone">{{ statusConfig[selectedAlert.status]?.label }}</AppStatusBadge>
               <AppStatusBadge v-if="selectedAlert" tone="info">{{ selectedAlert.sourceLabel }}</AppStatusBadge>
             </div>
@@ -431,8 +465,11 @@ onUnmounted(() => {
                 <template #prefix><el-icon><ChatLineRound /></el-icon></template>
                 查看完整会话
               </AppButton>
-              <AppButton v-if="selectedAlert?.status === 'processing'" variant="text" @click="markFalsePositive">
-                标记误报
+              <AppButton v-if="detail?.status === 'processing'" variant="text" @click="openQualityFeedback">
+                质量反馈
+              </AppButton>
+              <AppButton v-if="detail?.status === 'processing'" variant="text" @click="openTransfer">
+                转介给其他疏导师
               </AppButton>
               <AppButton @click="openFeedback">
                 <template #prefix><el-icon><Document /></el-icon></template>
@@ -486,6 +523,9 @@ onUnmounted(() => {
           <dl class="context-list">
             <div><dt>来访者编号</dt><dd>{{ selectedAlert.userCode }}</dd></div>
             <div><dt>风险等级</dt><dd>{{ riskConfig[selectedAlert.riskLevel]?.label }}</dd></div>
+            <div><dt>风险意图</dt><dd>{{ riskIntentLabel(selectedAlert.intentCode) }}</dd></div>
+            <div><dt>判定来源</dt><dd>{{ selectedAlert.intentSource || selectedAlert.classificationSource || "规则" }}</dd></div>
+            <div v-if="selectedAlert.intentConfidence != null"><dt>意图置信度</dt><dd>{{ Math.round(selectedAlert.intentConfidence * 100) }}%</dd></div>
             <div><dt>当前状态</dt><dd>{{ statusConfig[selectedAlert.status]?.label }}</dd></div>
             <div><dt>负责疏导师</dt><dd>{{ selectedAlert.counselorName || "未分配" }}</dd></div>
             <div><dt>触发时间</dt><dd>{{ formatTime(selectedAlert.createTime) }}</dd></div>
@@ -519,6 +559,8 @@ onUnmounted(() => {
           <section v-if="detail?.qualityFeedbackType" class="context-section">
             <h3>预警质量反馈</h3>
             <p>{{ detail.qualityFeedbackType === "false_positive" ? "已标记为误报" : "已确认预警有效" }}</p>
+            <span v-if="detail.qualityCorrectedIntent">修正意图：{{ riskIntentLabel(detail.qualityCorrectedIntent) }}</span>
+            <span v-if="detail.qualityCorrectedRiskLevel">修正等级：{{ riskConfig[detail.qualityCorrectedRiskLevel]?.label || detail.qualityCorrectedRiskLevel }}</span>
             <span v-if="detail.qualityFeedbackReason">原因：{{ detail.qualityFeedbackReason }}</span>
           </section>          <section v-if="selectedFollowUp" class="context-section">
             <h3>最近跟进</h3>
@@ -529,6 +571,50 @@ onUnmounted(() => {
         <AppEmptyState v-else compact title="尚未选择案例" description="选择案例后查看风险关键词和处理上下文。" />
       </aside>
     </div>
+    <CounselorTransferDialog
+      v-model="transferVisible"
+      :alert-id="transferAlertId"
+      :user-code="transferUserCode"
+      @success="handleTransferSuccess"
+    />
+
+    <el-dialog v-model="feedbackVisible" title="预警质量反馈" width="520px" destroy-on-close>
+      <el-form label-position="top">
+        <el-form-item label="反馈结论">
+          <el-radio-group v-model="feedbackType">
+            <el-radio-button value="confirmed">确认有效</el-radio-button>
+            <el-radio-button value="false_positive">标记误报</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="正确的风险意图">
+          <el-select v-model="correctedIntent" clearable placeholder="请选择，可留空" style="width: 100%">
+            <el-option v-for="option in RISK_INTENT_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="正确的风险等级">
+          <el-select v-model="correctedRiskLevel" clearable placeholder="请选择，可留空" style="width: 100%">
+            <el-option label="高风险" value="high" />
+            <el-option label="中风险" value="medium" />
+            <el-option label="低风险" value="low" />
+            <el-option label="无风险" value="none" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="反馈说明">
+          <el-input
+            v-model="feedbackReason"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            placeholder="说明判断依据，例如：情绪波动与近期考试有关，未发现明显风险"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="feedbackVisible = false">取消</el-button>
+        <el-button type="primary" :loading="feedbackSubmitting" @click="submitQualityFeedback">提交反馈</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

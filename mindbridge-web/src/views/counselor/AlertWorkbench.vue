@@ -15,6 +15,8 @@ import {
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { getAlertList, getAlertStats, claimAlert } from "@/api/counselor";
 import type { AlertItem, AlertStats } from "@/api/counselor";
+import { issueTypeLabel } from "@/utils/issueType";
+import { riskIntentLabel, riskIntentTone } from "@/utils/riskIntent";
 
 const router = useRouter();
 
@@ -262,6 +264,18 @@ onUnmounted(() => {
             </AppStatusBadge>
           </template>
         </el-table-column>
+        <el-table-column label="风险意图" width="120">
+          <template #default="{ row }">
+            <AppStatusBadge :tone="riskIntentTone(row.intentCode)">
+              {{ riskIntentLabel(row.intentCode) }}
+            </AppStatusBadge>
+          </template>
+        </el-table-column>
+        <el-table-column label="问题领域" width="110">
+          <template #default="{ row }">
+            <span>{{ issueTypeLabel(row.issueType) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="triggerContent" label="触发内容摘要" min-width="240" show-overflow-tooltip />
         <el-table-column label="风险关键词" width="150">
           <template #default="{ row }">
@@ -273,6 +287,13 @@ onUnmounted(() => {
           <template #default="{ row }">
             <AppStatusBadge :tone="statusConfig[row.status]?.tag">
               {{ statusConfig[row.status]?.label ?? row.status }}
+            </AppStatusBadge>
+          </template>
+        </el-table-column>
+        <el-table-column label="归属" width="100">
+          <template #default="{ row }">
+            <AppStatusBadge :tone="row.publicPool ? 'info' : 'primary'">
+              {{ row.publicPool ? "公共池" : "定向给我" }}
             </AppStatusBadge>
           </template>
         </el-table-column>

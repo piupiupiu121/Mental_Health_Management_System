@@ -14,6 +14,9 @@ public class CounselorAlertPushVO {
     private String sourceLabel;
     private String riskLevel;
     private Integer riskScore;
+    private String issueType;
+    private String intentCode;
+    private String intentSource;
     private String triggerContent;
     private LocalDateTime createTime;
 }

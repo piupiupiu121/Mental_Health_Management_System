@@ -18,9 +18,11 @@ import {
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import AppBrand from "@/components/common/AppBrand.vue";
+import AppointmentCallCenter from "@/components/communication/AppointmentCallCenter.vue";
 import { getCommunicationUnreadCount } from "@/api/communication";
 import { getFeedbackUnreadCount } from "@/api/feedback";
 import { getAppointmentUnreadCount } from "@/api/appointment";
+import { getAppointmentCommunicationUnreadCount } from "@/api/appointmentCommunication";
 import { ElMessageBox } from "element-plus";
 
 const router = useRouter();
@@ -40,18 +42,21 @@ const displayName = computed(() => userStore.username || "用户");
 const commUnread = ref(0);
 const feedbackUnread = ref(0);
 const appointmentUnread = ref(0);
+const appointmentChatUnread = ref(0);
 let unreadTimer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshUnread() {
   try {
-    const [commRes, feedbackRes, appointmentRes] = await Promise.all([
+    const [commRes, feedbackRes, appointmentRes, appointmentChatRes] = await Promise.all([
       getCommunicationUnreadCount(),
       getFeedbackUnreadCount(),
       getAppointmentUnreadCount(),
+      getAppointmentCommunicationUnreadCount(),
     ]);
     if (commRes.code === 200 && commRes.data) commUnread.value = commRes.data.count;
     if (feedbackRes.code === 200 && feedbackRes.data) feedbackUnread.value = feedbackRes.data.count;
     if (appointmentRes.code === 200 && appointmentRes.data) appointmentUnread.value = appointmentRes.data.count;
+    if (appointmentChatRes.code === 200 && appointmentChatRes.data) appointmentChatUnread.value = appointmentChatRes.data.count;
   } catch {
     // 拦截器已提示
   }
@@ -220,9 +225,9 @@ onUnmounted(() => {
                     v-if="item.path === '/user/feedback' && feedbackUnread > 0"
                     class="menu-unread-badge"
                   >{{ feedbackUnread > 99 ? '99+' : feedbackUnread }}</span>                  <span
-                    v-if="item.path === '/user/appointment' && appointmentUnread > 0"
+                    v-if="item.path === '/user/appointment' && appointmentUnread + appointmentChatUnread > 0"
                     class="menu-unread-badge"
-                  >{{ appointmentUnread > 99 ? '99+' : appointmentUnread }}</span>
+                  >{{ appointmentUnread + appointmentChatUnread > 99 ? '99+' : appointmentUnread + appointmentChatUnread }}</span>
                 </span>
               </template>
             </el-menu-item>
@@ -239,6 +244,7 @@ onUnmounted(() => {
         </el-main>
       </el-container>
     </el-container>
+    <AppointmentCallCenter role="user" />
   </div>
 </template>
 
@@ -485,5 +491,3 @@ onUnmounted(() => {
 .layout-main { padding: 24px !important; }
 @media (max-width: 768px) { .layout-aside { width: 204px !important; } .layout-aside.aside-collapsed { width: 204px !important; } .layout-main { padding: 18px 14px 24px !important; } }
 </style>
-
-

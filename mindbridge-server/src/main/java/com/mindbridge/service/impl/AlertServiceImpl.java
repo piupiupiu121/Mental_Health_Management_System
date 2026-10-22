@@ -3,8 +3,10 @@ package com.mindbridge.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.mindbridge.dto.AlertQualityFeedbackRequest;
+import com.mindbridge.dto.CounselorTransferRequest;
 import com.mindbridge.entity.AlertQualityFeedback;
 import com.mindbridge.entity.AlertRecord;
+import com.mindbridge.entity.AlertTransferLog;
 import com.mindbridge.entity.ConversationMessage;
 import com.mindbridge.entity.ConversationSession;
 import com.mindbridge.entity.EmotionCheckin;
@@ -13,12 +15,16 @@ import com.mindbridge.entity.User;
 import com.mindbridge.exception.ForbiddenException;
 import com.mindbridge.mapper.AlertQualityFeedbackMapper;
 import com.mindbridge.mapper.AlertRecordMapper;
+import com.mindbridge.mapper.AlertTransferLogMapper;
 import com.mindbridge.mapper.ConversationMessageMapper;
 import com.mindbridge.mapper.ConversationSessionMapper;
 import com.mindbridge.mapper.EmotionCheckinMapper;
 import com.mindbridge.mapper.EmotionRiskEvaluationMapper;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.service.AlertService;
+import com.mindbridge.service.CounselorAlertPushService;
+import com.mindbridge.service.CommunicationService;
+import com.mindbridge.service.risk.RiskIntentType;
 import com.mindbridge.util.AESUtil;
 import com.mindbridge.util.SensitiveDataMasker;
 import com.mindbridge.vo.AlertEmotionContextVO;
@@ -26,15 +32,20 @@ import com.mindbridge.vo.AlertMessageVO;
 import com.mindbridge.vo.AlertSessionVO;
 import com.mindbridge.vo.AlertStatsVO;
 import com.mindbridge.vo.AlertVO;
+import com.mindbridge.vo.CounselorTransferTargetVO;
 import com.mindbridge.vo.EmotionTrendPointVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -69,6 +80,15 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     @Autowired
     private AlertQualityFeedbackMapper alertQualityFeedbackMapper;
 
+    @Autowired
+    private CounselorAlertPushService alertPushService;
+
+    @Autowired
+    private AlertTransferLogMapper alertTransferLogMapper;
+
+    @Autowired
+    private CommunicationService communicationService;
+
     /** 来访者编号匹配：U + 数字，如 U000123 */
     private static final Pattern USER_CODE_PATTERN = Pattern.compile("^U(\\d+)$", Pattern.CASE_INSENSITIVE);
 
@@ -80,8 +100,9 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     );
 
     @Override
-    public List<AlertVO> listAlerts(String status, String riskLevel, String keyword) {
+    public List<AlertVO> listAlerts(Long counselorId, String status, String riskLevel, String keyword) {
         LambdaQueryWrapper<AlertRecord> wrapper = new LambdaQueryWrapper<>();
+        applyCounselorScope(wrapper, counselorId);
         if (status != null && !status.isBlank()) {
             wrapper.eq(AlertRecord::getStatus, status);
         }
@@ -125,8 +146,10 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     }
 
     @Override
-    public AlertStatsVO getStats() {
-        List<AlertRecord> all = this.list();
+    public AlertStatsVO getStats(Long counselorId) {
+        LambdaQueryWrapper<AlertRecord> wrapper = new LambdaQueryWrapper<>();
+        applyCounselorScope(wrapper, counselorId);
+        List<AlertRecord> all = this.list(wrapper);
         LocalDate today = LocalDate.now();
         LocalDateTime dayStart = today.atStartOfDay();
         LocalDateTime dayEnd = today.atTime(LocalTime.MAX);
@@ -144,25 +167,170 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
     }
 
     @Override
-    public AlertVO claimAlert(Long alertId, Long counselorId) {
-        AlertRecord record = this.getById(alertId);
-        if (record == null) {
+    @Transactional(rollbackFor = Exception.class)
+    public void dispatchAlert(AlertRecord alert) {
+        if (alert == null || alert.getId() == null) {
+            return;
+        }
+        Long counselorId = alert.getAssignedCounselorId();
+        if (counselorId == null && alert.getIssueType() != null && !alert.getIssueType().isBlank()) {
+            ZoneId zoneId = ZoneId.of("Asia/Shanghai");
+            LocalDate today = LocalDate.now(zoneId);
+            LocalTime now = LocalTime.now(zoneId).withNano(0);
+            Long matchedCounselorId = userMapper.selectBestMatchedCounselorId(
+                    alert.getIssueType(), today.getDayOfWeek().getValue(), now);
+            if (matchedCounselorId != null) {
+                int updated = this.getBaseMapper()
+                        .assignCounselorIfUnassigned(alert.getId(), matchedCounselorId);
+                if (updated > 0) {
+                    alert.setAssignedCounselorId(matchedCounselorId);
+                    alert.setAssignedAt(LocalDateTime.now(zoneId));
+                    counselorId = matchedCounselorId;
+                } else {
+                    AlertRecord current = this.getById(alert.getId());
+                    if (current != null) {
+                        counselorId = current.getAssignedCounselorId();
+                    }
+                }
+            }
+        }
+
+        Long targetCounselorId = counselorId;
+        runAfterCommit(() -> {
+            if (targetCounselorId != null) {
+                alertPushService.pushToCounselor(targetCounselorId, alert);
+            } else {
+                alertPushService.pushToPublicPool(alert);
+            }
+        });
+        log.info("[预警分发] alertId={}, issueType={}, counselorId={}",
+                alert.getId(), alert.getIssueType(), counselorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void releaseToPublicPool(Long alertId, Long expectedCounselorId, String reason) {
+        if (alertId == null || expectedCounselorId == null) {
+            return;
+        }
+        int updated = this.getBaseMapper()
+                .releaseAssignmentIfUnchanged(alertId, expectedCounselorId);
+        if (updated == 0) {
+            return;
+        }
+        AlertRecord alert = this.getById(alertId);
+        if (alert == null) {
+            return;
+        }
+        alert.setAssignedCounselorId(null);
+        alert.setAssignedAt(null);
+        runAfterCommit(() -> alertPushService.pushToPublicPool(alert));
+        log.warn("[预警分发] 已释放到公共池: alertId={}, previousCounselorId={}, reason={}",
+                alertId, expectedCounselorId, reason);
+    }
+
+    @Override
+    public List<CounselorTransferTargetVO> listTransferTargets(Long counselorId) {
+        if (counselorId == null) {
+            throw new RuntimeException("当前账号无效");
+        }
+        return userMapper.selectList(new LambdaQueryWrapper<User>()
+                        .eq(User::getRole, "counselor")
+                        .eq(User::getStatus, 1)
+                        .ne(User::getUserId, counselorId)
+                        .orderByAsc(User::getNickname)
+                        .orderByAsc(User::getUserId))
+                .stream()
+                .map(user -> {
+                    CounselorTransferTargetVO vo = new CounselorTransferTargetVO();
+                    vo.setId(user.getUserId());
+                    vo.setUsername(user.getUsername());
+                    vo.setNickname(displayName(user));
+                    vo.setSpecialties(parseSpecialties(user.getSpecialties()));
+                    vo.setActiveAlertCount(this.count(new LambdaQueryWrapper<AlertRecord>()
+                            .eq(AlertRecord::getAssignedCounselorId, user.getUserId())
+                            .in(AlertRecord::getStatus, "pending", "processing")));
+                    return vo;
+                })
+                .sorted(Comparator.comparingLong(CounselorTransferTargetVO::getActiveAlertCount)
+                        .thenComparing(CounselorTransferTargetVO::getNickname, Comparator.nullsLast(String::compareTo)))
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void transferAlert(Long alertId, Long counselorId, CounselorTransferRequest request) {
+        AlertRecord alert = this.getById(alertId);
+        if (alert == null) {
             throw new RuntimeException("预警记录不存在");
         }
-        if ("closed".equals(record.getStatus()) || "ignored".equals(record.getStatus())) {
-            throw new RuntimeException("该预警已结案或已忽略，无法接警");
+        if (!"processing".equals(alert.getStatus())) {
+            throw new RuntimeException("仅处理中的案例可以转介给其他疏导师");
         }
-        if ("processing".equals(record.getStatus())
-                && record.getAssignedCounselorId() != null
-                && !record.getAssignedCounselorId().equals(counselorId)) {
-            throw new RuntimeException("该预警已被其他疏导师接警");
+        if (!Objects.equals(alert.getAssignedCounselorId(), counselorId)) {
+            throw new RuntimeException("该案例未分配给你，无法转介");
         }
-        record.setStatus("processing");
-        record.setAssignedCounselorId(counselorId);
-        record.setHandledAt(LocalDateTime.now());
-        this.updateById(record);
+        User target = userMapper.selectById(request.getTargetCounselorId());
+        if (target == null || !"counselor".equals(target.getRole())
+                || !Integer.valueOf(1).equals(target.getStatus())) {
+            throw new RuntimeException("目标疏导师不存在或已停用");
+        }
+        if (Objects.equals(target.getUserId(), counselorId)) {
+            throw new RuntimeException("不能转介给自己");
+        }
+        int updated = this.getBaseMapper().transferAssignmentIfOwned(
+                alertId, counselorId, target.getUserId());
+        if (updated == 0) {
+            throw new RuntimeException("案例状态已变化，请刷新后重试");
+        }
 
-        User counselor = userMapper.selectById(counselorId);
+        LocalDateTime now = LocalDateTime.now();
+        alert.setAssignedCounselorId(target.getUserId());
+        alert.setAssignedAt(now);
+        alert.setStatus("processing");
+        alert.setUpdateTime(now);
+
+        AlertTransferLog transferLog = new AlertTransferLog();
+        transferLog.setAlertId(alertId);
+        transferLog.setFromCounselorId(counselorId);
+        transferLog.setToCounselorId(target.getUserId());
+        transferLog.setOperatorId(counselorId);
+        transferLog.setReason(request.getReason().trim());
+        transferLog.setCreateTime(now);
+        alertTransferLogMapper.insert(transferLog);
+
+        communicationService.pushSystemMessage(alertId,
+                "你的案例已转介给另一位心理疏导师。\n\n转介说明：" + request.getReason().trim());
+        runAfterCommit(() -> alertPushService.pushToCounselor(target.getUserId(), alert));
+        log.info("[案例转介] alertId={}, fromCounselorId={}, toCounselorId={}",
+                alertId, counselorId, target.getUserId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AlertVO claimAlert(Long alertId, Long counselorId) {
+        User counselor = counselorId == null ? null : userMapper.selectById(counselorId);
+        if (counselor == null || !"counselor".equals(counselor.getRole())
+                || !Integer.valueOf(1).equals(counselor.getStatus())) {
+            throw new RuntimeException("当前账号不是可接警的疏导师");
+        }
+        int updated = this.getBaseMapper().claimAlertIfAvailable(alertId, counselorId);
+        if (updated == 0) {
+            AlertRecord current = this.getById(alertId);
+            if (current == null) {
+                throw new RuntimeException("预警记录不存在");
+            }
+            if ("closed".equals(current.getStatus()) || "ignored".equals(current.getStatus())) {
+                throw new RuntimeException("该预警已结案或已忽略，无法接警");
+            }
+            if (current.getAssignedCounselorId() != null
+                    && !current.getAssignedCounselorId().equals(counselorId)) {
+                throw new RuntimeException("该预警已定向分配给其他疏导师");
+            }
+            throw new RuntimeException("该预警当前状态不可接警");
+        }
+        AlertRecord record = this.getById(alertId);
+
         Map<Long, String> nameMap = counselor != null
                 ? Map.of(counselorId, displayName(counselor))
                 : Collections.emptyMap();
@@ -185,6 +353,12 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
         vo.setSourceLabel(sourceLabel(record.getSourceType()));
         vo.setRiskLevel(record.getRiskLevel());
         vo.setRiskScore(record.getRiskScore());
+        vo.setIssueType(record.getIssueType());
+        vo.setIssueConfidence(record.getIssueConfidence());
+        vo.setClassificationSource(record.getClassificationSource());
+        vo.setIntentCode(record.getIntentCode());
+        vo.setIntentConfidence(record.getIntentConfidence());
+        vo.setIntentSource(record.getIntentSource());
         vo.setStatus(record.getStatus());
         vo.setTriggerContent(sensitiveDataMasker.maskNullable(record.getTriggerContent()));
         vo.setRiskKeywords(record.getRiskKeywords());
@@ -206,6 +380,8 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
         if (qualityFeedback != null) {
             vo.setQualityFeedbackType(qualityFeedback.getFeedbackType());
             vo.setQualityFeedbackReason(qualityFeedback.getReason());
+            vo.setQualityCorrectedIntent(qualityFeedback.getCorrectedIntent());
+            vo.setQualityCorrectedRiskLevel(qualityFeedback.getCorrectedRiskLevel());
         }
         if ("emotion_checkin".equals(record.getSourceType())) {
             vo.setEmotionContext(buildEmotionContext(record.getSourceId()));
@@ -268,6 +444,8 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
             feedback.setCreateTime(now);
         }
         feedback.setFeedbackType(feedbackType);
+        feedback.setCorrectedIntent(normalizeCorrectedIntent(request.getCorrectedIntent()));
+        feedback.setCorrectedRiskLevel(normalizeCorrectedRiskLevel(request.getCorrectedRiskLevel()));
         feedback.setReason(request.getReason() == null ? null : request.getReason().trim());
         feedback.setUpdateTime(now);
         if (feedback.getId() == null) {
@@ -400,10 +578,17 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
         vo.setSourceLabel(sourceLabel(r.getSourceType()));
         vo.setRiskLevel(r.getRiskLevel());
         vo.setRiskScore(r.getRiskScore());
+        vo.setIssueType(r.getIssueType());
+        vo.setIssueConfidence(r.getIssueConfidence());
+        vo.setClassificationSource(r.getClassificationSource());
+        vo.setIntentCode(r.getIntentCode());
+        vo.setIntentConfidence(r.getIntentConfidence());
+        vo.setIntentSource(r.getIntentSource());
         vo.setStatus(r.getStatus());
         vo.setTriggerContent(sensitiveDataMasker.maskNullable(r.getTriggerContent()));
         vo.setRiskKeywords(r.getRiskKeywords());
         vo.setJudgeBasis(sensitiveDataMasker.maskNullable(r.getJudgeBasis()));
+        vo.setPublicPool(r.getAssignedCounselorId() == null);
         vo.setCreateTime(r.getCreateTime());
         vo.setHandledAt(r.getHandledAt());
         if (r.getAssignedCounselorId() != null) {
@@ -430,5 +615,59 @@ public class AlertServiceImpl extends ServiceImpl<AlertRecordMapper, AlertRecord
             return user.getNickname();
         }
         return user.getUsername();
+    }
+
+    private List<String> parseSpecialties(String value) {
+        if (value == null || value.isBlank()) {
+            return Collections.emptyList();
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isEmpty())
+                .toList();
+    }
+
+    private void applyCounselorScope(LambdaQueryWrapper<AlertRecord> wrapper, Long counselorId) {
+        if (counselorId != null) {
+            wrapper.and(scope -> scope
+                    .eq(AlertRecord::getAssignedCounselorId, counselorId)
+                    .or()
+                    .isNull(AlertRecord::getAssignedCounselorId));
+        }
+    }
+
+    private String normalizeCorrectedIntent(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        RiskIntentType intent = RiskIntentType.normalize(value);
+        if (intent == RiskIntentType.UNKNOWN) {
+            throw new IllegalArgumentException("不支持的修正风险意图");
+        }
+        return intent.name();
+    }
+
+    private String normalizeCorrectedRiskLevel(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String level = value.trim().toLowerCase(Locale.ROOT);
+        if (!List.of("high", "medium", "low", "none").contains(level)) {
+            throw new IllegalArgumentException("不支持的修正风险等级");
+        }
+        return level;
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 }

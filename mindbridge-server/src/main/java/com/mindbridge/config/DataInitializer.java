@@ -14,6 +14,8 @@ import com.mindbridge.mapper.CounselorProfileMapper;
 import com.mindbridge.mapper.CounselorScheduleMapper;
 import com.mindbridge.mapper.UserMapper;
 import com.mindbridge.util.AESUtil;
+import com.mindbridge.service.risk.RiskIntentType;
+import com.mindbridge.util.IssueTypeCatalog;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +37,24 @@ import java.util.List;
 @Slf4j
 @Component
 public class DataInitializer implements ApplicationRunner {
+
+    private static final List<DemoCounselor> DOMAIN_COUNSELORS = List.of(
+            new DemoCounselor("anxiety_counselor", "anxiety123", "焦虑疏导师",
+                    "焦虑调节,压力管理",
+                    "擅长焦虑、紧张与压力困扰，帮助来访者识别焦虑触发因素并建立可执行的调节方案。"),
+            new DemoCounselor("depression_counselor", "depression123", "抑郁情绪疏导师",
+                    "抑郁情绪,哀伤,自我成长",
+                    "关注抑郁情绪、低落、哀伤与自我价值议题，以稳定陪伴和认知梳理帮助来访者逐步恢复行动力。"),
+            new DemoCounselor("sleep_counselor", "sleep123", "睡眠疏导师",
+                    "睡眠问题,失眠,压力管理",
+                    "专注失眠、作息紊乱与压力相关睡眠问题，结合睡眠卫生与情绪调节进行持续跟进。"),
+            new DemoCounselor("relationship_counselor", "relationship123", "关系疏导师",
+                    "人际关系,家庭,情感",
+                    "擅长亲密关系、人际冲突与家庭沟通，帮助来访者理解关系模式并改善沟通边界。"),
+            new DemoCounselor("crisis_counselor", "crisis123", "危机干预疏导师",
+                    "危机干预,抑郁情绪,哀伤",
+                    "专注危机干预、自伤风险与重大丧失支持，优先承接高风险预警并开展安全评估。")
+    );
 
     @Autowired
     private UserMapper userMapper;
@@ -70,6 +90,7 @@ public class DataInitializer implements ApplicationRunner {
             seedAdmin();
             seedCounselor();
             seedCounselorAppointmentDefaults();
+            seedDomainCounselors();
             seedDemoAlerts();
             linkDemoSessions();
         } catch (Exception e) {
@@ -124,14 +145,40 @@ public class DataInitializer implements ApplicationRunner {
         if (counselor == null) {
             return;
         }
+        ensureCounselorDefaults(counselor, "情绪压力,焦虑调节,人际关系,自我成长",
+                "专注情绪压力与自我成长议题，以稳定、温和的方式陪伴来访者梳理困扰。");
+    }
+
+    /** 创建不同问题领域的演示疏导师账号。 */
+    private void seedDomainCounselors() {
+        for (DemoCounselor demo : DOMAIN_COUNSELORS) {
+            User counselor = findUserByUsername(demo.username());
+            if (counselor == null) {
+                counselor = new User();
+                counselor.setUsername(demo.username());
+                counselor.setPassword(passwordEncoder.encode(demo.password()));
+                counselor.setNickname(demo.nickname());
+                counselor.setRole("counselor");
+                counselor.setStatus(1);
+                counselor.setAnonymousMode(false);
+                userMapper.insert(counselor);
+                log.info("[数据初始化] 已创建领域疏导师: username={}, password={}, id={}",
+                        demo.username(), demo.password(), counselor.getUserId());
+            }
+            ensureCounselorDefaults(counselor, demo.specialties(), demo.introduction());
+        }
+    }
+
+    private void ensureCounselorDefaults(User counselor, String specialties, String introduction) {
         Long counselorId = counselor.getUserId();
         LocalDateTime now = LocalDateTime.now();
-        if (counselorProfileMapper.selectCount(new LambdaQueryWrapper<CounselorProfile>()
-                .eq(CounselorProfile::getCounselorId, counselorId)) == 0) {
-            CounselorProfile profile = new CounselorProfile();
+        CounselorProfile profile = counselorProfileMapper.selectOne(new LambdaQueryWrapper<CounselorProfile>()
+                .eq(CounselorProfile::getCounselorId, counselorId));
+        if (profile == null) {
+            profile = new CounselorProfile();
             profile.setCounselorId(counselorId);
-            profile.setSpecialties("情绪压力,焦虑调节,人际关系,自我成长");
-            profile.setIntroduction("专注情绪压力与自我成长议题，以稳定、温和的方式陪伴来访者梳理困扰。");
+            profile.setSpecialties(specialties);
+            profile.setIntroduction(introduction);
             profile.setExperienceYears(5);
             profile.setConsultationModes("text,voice,video");
             profile.setCreateTime(now);
@@ -139,6 +186,10 @@ public class DataInitializer implements ApplicationRunner {
             counselorProfileMapper.insert(profile);
             log.info("[数据初始化] 已为疏导师 {} 创建默认资料", counselorId);
         }
+        User counselorUpdate = new User();
+        counselorUpdate.setUserId(counselorId);
+        counselorUpdate.setSpecialties(IssueTypeCatalog.normalizeSpecialties(profile.getSpecialties()));
+        userMapper.updateById(counselorUpdate);
         if (counselorScheduleMapper.selectCount(new LambdaQueryWrapper<CounselorSchedule>()
                 .eq(CounselorSchedule::getCounselorId, counselorId)) == 0) {
             for (int weekday = 1; weekday <= 5; weekday++) {
@@ -147,6 +198,10 @@ public class DataInitializer implements ApplicationRunner {
             }
             log.info("[数据初始化] 已为疏导师 {} 创建工作日默认排班", counselorId);
         }
+    }
+
+    private record DemoCounselor(String username, String password, String nickname,
+                                 String specialties, String introduction) {
     }
 
     private void insertSchedule(Long counselorId, int weekday, LocalTime start, LocalTime end,
@@ -325,6 +380,11 @@ public class DataInitializer implements ApplicationRunner {
         AlertRecord record = new AlertRecord();
         record.setUserId(userId);
         record.setRiskLevel(riskLevel);
+        record.setRiskScore(scoreForLevel(riskLevel));
+        record.setIssueType(IssueTypeCatalog.infer(triggerContent + " " + riskKeywords));
+        record.setClassificationSource("rule");
+        record.setIntentCode(inferDemoIntent(riskLevel).name());
+        record.setIntentSource("legacy");
         record.setStatus(status);
         record.setTriggerContent(triggerContent);
         record.setRiskKeywords(riskKeywords);
@@ -334,6 +394,20 @@ public class DataInitializer implements ApplicationRunner {
         record.setCreateTime(createTime);
         record.setUpdateTime(createTime);
         alertRecordMapper.insert(record);
+    }
+
+
+    private int scoreForLevel(String level) {
+        if ("high".equals(level)) return 95;
+        if ("medium".equals(level)) return 65;
+        if ("low".equals(level)) return 35;
+        return 0;
+    }
+
+    private RiskIntentType inferDemoIntent(String level) {
+        if ("high".equals(level)) return RiskIntentType.SUICIDAL_IDEATION;
+        if ("medium".equals(level) || "low".equals(level)) return RiskIntentType.SEVERE_DISTRESS;
+        return RiskIntentType.NONE;
     }
 
     private User findUserByUsername(String username) {

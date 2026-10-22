@@ -49,6 +49,7 @@ export interface AdminUser {
   phone?: string;
   email?: string;
   avatar?: string;
+  specialties: string[];
   lastLoginTime?: string;
   createTime: string;
   assignedAlertCount: number;
@@ -114,12 +115,18 @@ export function getAdminCounselors(params: Omit<AdminUserQuery, "role"> = {}): P
   return request.get("/api/admin/counselors", { params }).then((res) => res.data);
 }
 
-export function createAdminCounselor(payload: { username: string; password: string; nickname?: string; phone?: string; email?: string }): Promise<ApiResponse<number>> {
-  return request.post("/api/admin/counselors", payload).then((res) => res.data);
+export function createAdminCounselor(payload: { username: string; password: string; nickname?: string; phone?: string; email?: string; specialties: string[] }): Promise<ApiResponse<number>> {
+  return request.post("/api/admin/counselors", {
+    ...payload,
+    specialties: payload.specialties.join(","),
+  }).then((res) => res.data);
 }
 
-export function updateAdminCounselor(id: number, payload: { nickname?: string; phone?: string; email?: string }): Promise<ApiResponse<void>> {
-  return request.put(`/api/admin/counselors/${id}`, payload).then((res) => res.data);
+export function updateAdminCounselor(id: number, payload: { nickname?: string; phone?: string; email?: string; specialties?: string[] }): Promise<ApiResponse<void>> {
+  return request.put(`/api/admin/counselors/${id}`, {
+    ...payload,
+    specialties: payload.specialties?.join(","),
+  }).then((res) => res.data);
 }
 
 export function updateAdminCounselorStatus(id: number, status: 0 | 1): Promise<ApiResponse<void>> {
@@ -142,10 +149,111 @@ export interface AdminAlertStats {
   highRiskPending: number;
 }
 
+export interface AlertQualityDistributionItem {
+  key: string;
+  count: number;
+}
+
+export interface AdminAlertQualityStats {
+  totalAlerts: number;
+  totalFeedback: number;
+  confirmed: number;
+  falsePositive: number;
+  feedbackCoverage: number;
+  confirmedRate: number;
+  falsePositiveRate: number;
+  correctedIntentCount: number;
+  correctedRiskLevelCount: number;
+  shadowAssessmentCount: number;
+  shadowAlertSuggestedCount: number;
+  shadowAlertRate: number;
+  shadowOnlySuggestedCount: number;
+  correctedIntentDistribution: AlertQualityDistributionItem[];
+  correctedRiskLevelDistribution: AlertQualityDistributionItem[];
+}
+
+export interface AdminShadowAssessment {
+  id: number;
+  userCode: string;
+  sessionId?: number;
+  messageId?: number;
+  alertId?: number;
+  dialogueIntent?: string;
+  riskIntent?: string;
+  riskLevel?: string;
+  riskScore?: number;
+  confidence?: number;
+  issueType?: string;
+  subject?: string;
+  temporality?: string;
+  assertion?: string;
+  immediacy?: string;
+  decision?: string;
+  decisionSource?: string;
+  shadowDecision?: string;
+  shadowRiskIntent?: string;
+  shadowRiskLevel?: string;
+  shadowRiskScore?: number;
+  shadowDecisionSource?: string;
+  correctedIntent?: string;
+  correctedRiskLevel?: string;
+  intentMatched?: boolean;
+  riskLevelMatched?: boolean;
+  evidenceRedacted?: string;
+  shadowReasonSummary?: string;
+  modelName?: string;
+  promptVersion?: string;
+  latencyMs?: number;
+  createTime: string;
+}
+
+export interface AdminShadowModelBreakdown {
+  modelName?: string;
+  promptVersion?: string;
+  total: number;
+  shadowAlertSuggested: number;
+  shadowOnlySuggested: number;
+  correctedSamples: number;
+  intentMatchedCount: number;
+  intentMatchRate: number;
+}
+
+export interface AdminShadowIntentBreakdown {
+  riskIntent?: string;
+  total: number;
+  shadowAlertSuggested: number;
+  shadowOnlySuggested: number;
+  correctedSamples: number;
+  intentMatchedCount: number;
+  intentMatchRate: number;
+}
+
+export interface AdminShadowEvaluation {
+  totalAssessments: number;
+  shadowAlertSuggested: number;
+  shadowOnlySuggested: number;
+  shadowAlertRate: number;
+  correctedSamples: number;
+  intentMatchedCount: number;
+  riskLevelCorrectedSamples: number;
+  riskLevelMatchedCount: number;
+  intentMatchRate: number;
+  riskLevelMatchRate: number;
+  modelBreakdown: AdminShadowModelBreakdown[];
+  intentBreakdown: AdminShadowIntentBreakdown[];
+  page: PageResult<AdminShadowAssessment>;
+}
+
 export interface AdminAlert {
   id: number;
   userCode: string;
   riskLevel: "high" | "medium" | "low";
+  issueType?: string;
+  issueConfidence?: number;
+  classificationSource?: string;
+  intentCode?: string;
+  intentConfidence?: number;
+  intentSource?: string;
   status: "pending" | "processing" | "closed" | "ignored";
   triggerContent?: string;
   riskKeywords?: string;
@@ -186,6 +294,21 @@ export interface AdminAlertQuery {
 
 export function getAdminAlertStats(): Promise<ApiResponse<AdminAlertStats>> {
   return request.get("/api/admin/alerts/stats").then((res) => res.data);
+}
+
+export function getAdminAlertQualityStats(days = 30): Promise<ApiResponse<AdminAlertQualityStats>> {
+  return request.get("/api/admin/alerts/quality-stats", { params: { days } }).then((res) => res.data);
+}
+
+export function getAdminShadowEvaluation(params: {
+  days?: number;
+  riskIntent?: string;
+  modelName?: string;
+  promptVersion?: string;
+  page?: number;
+  size?: number;
+} = {}): Promise<ApiResponse<AdminShadowEvaluation>> {
+  return request.get("/api/admin/alerts/shadow-evaluation", { params }).then((res) => res.data);
 }
 
 export function getAdminAlerts(params: AdminAlertQuery = {}): Promise<ApiResponse<PageResult<AdminAlert>>> {
